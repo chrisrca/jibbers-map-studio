@@ -1,4 +1,4 @@
-import { joinPath } from "../../core/ipc";
+import { ipc, joinPath } from "../../core/ipc";
 import { useEditor } from "../../map/store";
 import { terrain } from "../../terrain/terrain";
 import { getEngine } from "../../ui/Viewport";
@@ -9,7 +9,7 @@ const TEMPLATE = "C:/Projects/jibbers-map/Jibbers_Template";
 /**
  * Focused run ( STUDIO_SELFTEST=<...>/scattertrees ): MLNZ's own trees ( Unity terrain trees with LODs ) painted with
  * Scatter as terrain trees: the MLNZ scene imported from Unity, one of its trees saved to My assets, its card Ctrl+
- * clicked, Terrain Trees ticked, the brush dragged over the ground: upright trees of its kind, LOD groups and all;
+ * clicked, the brush dragged over the ground: upright trees of its kind ( it's a tree: every tree a terrain tree ), LOD groups and all;
  * saved and opened again, they're terrain trees in the chunks' tree prototypes; Ctrl over them takes them away.
 **/
 export async function scatterTreesSelftest( dir: string ) {
@@ -32,6 +32,8 @@ export async function scatterTreesSelftest( dir: string ) {
     check( !!tree, `a tree of MLNZ's with LODs: ${tree ? `${tree.parts.length} parts, ${tree.lod_groups?.length} LOD group` : "none"}` );
     if ( !tree ) throw new Error( "no LOD tree" );
     const { saveCustomToLibrary } = await import( "../../pieces/userAssets" );
+    // ( earlier runs' copies taken away first: the card clicked is this one )
+    for ( const e of st().assetLibrary.filter( ( x ) => x.name.startsWith( "Test Pine" ) && x.id.startsWith( "user:" ) ) ) await ipc.deleteUserAsset( e.id.slice( 5 ) ).catch( () => {} );
     await saveCustomToLibrary( tree, "Test Pine" );
     useEditor.setState( { tool: "select" } );
     const card = await waitFor( () => [...document.querySelectorAll<HTMLElement>( ".assets-main .grid .card" )].find( ( c ) => c.querySelector( ".name" )?.textContent === "Test Pine" ) ?? null, "its card", 30000 );
@@ -39,8 +41,7 @@ export async function scatterTreesSelftest( dir: string ) {
     card.dispatchEvent( new PointerEvent( "pointerdown", { clientX: cr.left + 20, clientY: cr.top + 20, button: 0, buttons: 1, ctrlKey: true, pointerId: 61, bubbles: true } ) );
     window.dispatchEvent( new PointerEvent( "pointerup", { clientX: cr.left + 20, clientY: cr.top + 20, button: 0, buttons: 0, ctrlKey: true, pointerId: 61, bubbles: true } ) );
     await sleep( 400 );
-    const box = [...document.querySelectorAll<HTMLLabelElement>( ".tool-settings label.check" )].find( ( l ) => l.textContent?.trim() === "Instanced" )?.querySelector( "input" );
-    check( st().tool === "scatter" && st().scatter.picks.length === 1 && !!box?.checked && st().scatter.instanced, `Scatter with Test Pine: Instanced there and ticked by default ( ${box?.checked} )` );
+    check( st().tool === "scatter" && st().scatter.picks.length === 1, "Scatter with Test Pine picked" );
     useEditor.setState( { scatter: { ...st().scatter, radius: 12, spacing: 6 } } );
     // ---- somewhere open on the ground, the brush dragged across
     const c   = terrain.chunks[Math.floor( terrain.chunks.length / 2 )];
@@ -55,7 +56,7 @@ export async function scatterTreesSelftest( dir: string ) {
     await sleep( 800 );
     const made = st().customObjects.filter( ( o ) => !before.has( o.uid ) );
     const up   = made.every( ( o ) => Math.abs( o.rotation.x ) < 1e-3 && Math.abs( o.rotation.z ) < 1e-3 && Math.abs( o.scale.x - o.scale.z ) < 1e-6 );
-    check( made.length >= 4 && up && made.every( ( o ) => o.tree?.kind && JSON.stringify( o.lod_groups ) === JSON.stringify( tree.lod_groups ) ), `a stroke: ${made.length} trees, ${up ? "upright, as wide as deep" : "not upright"}, their LOD groups ${made.every( ( o ) => JSON.stringify( o.lod_groups ) === JSON.stringify( tree.lod_groups ) ) ? "the tree's" : "lost"}` );
+    check( made.length >= 4 && up && made.every( ( o ) => o.tree && JSON.stringify( o.lod_groups ) === JSON.stringify( tree.lod_groups ) ), `a stroke: ${made.length} trees, ${up ? "upright, as wide as deep" : "not upright"}, their LOD groups ${made.every( ( o ) => JSON.stringify( o.lod_groups ) === JSON.stringify( tree.lod_groups ) ) ? "the tree's" : "lost"}` );
     await eng.customR.settled;
     eng.nav.lookAtUnity( [at[0], gy + 25, at[1] - 45], [at[0], gy + 4, at[1]] );
     await sleep( 2500 );

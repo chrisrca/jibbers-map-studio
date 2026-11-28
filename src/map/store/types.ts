@@ -1,6 +1,7 @@
 // The editor's state as a type: the map being edited ( objects, pieces, terrain, trails, paint ) and the UI's ( tools,
 // selection, views, workspaces ).
 
+import type { TreeSettings } from "../treeRules";
 import type { LibraryEntry, UserAsset, UserMaterial } from "../../core/ipc";
 import type { ChunkEntry, CustomObjectEntry, MapSettings, ObjectEntry, PlaceholderInfo, SpawnEntry, SurfaceType } from "../../core/types";
 import type { Mesh, PrimitiveId, PrimitiveOpts, V3 } from "../../model/mesh";
@@ -10,7 +11,7 @@ import type { Shape } from "../../terrain/shapes/shapes";
 import type { GroundSettings } from "../../trails/ground";
 import type { TrailNet } from "../../trails/trails";
 
-export type ToolId = "select" | "sculpt" | "shape" | "trail" | "paint" | "place" | "spawn" | "scatter" | "collider" | "model" | "material";
+export type ToolId = "select" | "sculpt" | "shape" | "trail" | "paint" | "place" | "spawn" | "scatter" | "trees" | "collider" | "model" | "material";
 
 export type CameraMode = "orbit" | "fly" | "rider";
 
@@ -82,9 +83,9 @@ export interface EditorState {
   // the map's ground drawn to read its shape: slope colours ( degrees ), hillshade, contour lines ( metres apart )
   terrainView:      TerrainView;
   // the object brush: the library pieces it drops ( asset browser picks ), and how ( viewport/tools/scatter.ts )
-  // ( `instanced`: dropped as instances, upright, saved into the chunks' tree prototypes ( map/trees.ts ): far lighter in
-  // the game; a piece with settings an instance can't keep is dropped as a piece of its own )
-  scatter:          { picks: string[]; radius: number; spacing: number; scaleJitter: number; followSlope: number; tilt: number; instanced: boolean };
+  scatter:          { picks: string[]; radius: number; spacing: number; scaleJitter: number; followSlope: number; tilt: number };
+  // the Trees tool ( viewport/tools/treeBrush.ts: Unity's Paint Trees )
+  trees:            TreeSettings;
   // the Collider tool's brush ( viewport/tools/colliderTool.ts ): half its width, what it lays, and their surface ( null:
   // the piece's own ); and the collider of the picked piece picked with it ( its index ), for the gizmo
   colliderBrush:    { radius: number; shape: "Box" | "Capsule"; surface: SurfaceType | null };

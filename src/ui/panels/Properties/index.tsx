@@ -1,3 +1,4 @@
+import { TreesProperties } from "../TreesProperties";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { customName, isScenery } from "../../../core/types";
 import { useEditor, workspaceOf, type EditorState } from "../../../map/store";
@@ -31,7 +32,7 @@ export function PropertiesEditor() {
   }, [selection] );
   // the brush's settings come up when sculpting ( and from the tool header's "More…" )
   useEffect( () => {
-    if ( tool === "sculpt" || tool === "paint" ) setTab( "brush" );
+    if ( tool === "sculpt" || tool === "paint" || tool === "trees" ) setTab( "brush" );
     else setTab( ( t ) => ( t === "brush" ? "item" : t ) );
   }, [tool] );
   useEffect( () => {
@@ -45,7 +46,7 @@ export function PropertiesEditor() {
   // ( the Object tab only with something to show in it: something selected, or the Trails tool's settings )
   const item            = selection.length > 0 || tool === "trail" || onStage;
   const tabs: PropTab[] = [
-    ...( tool === "sculpt" || tool === "paint" ? [{ id: "brush" as const, bl: "tool_settings", title: "Tool", label: "Tool" }] : [] ),
+    ...( tool === "sculpt" || tool === "paint" || tool === "trees" ? [{ id: "brush" as const, bl: "tool_settings", title: "Tool", label: "Tool" }] : [] ),
     ...( item ? [{ id: "item" as const, bl: "object_data", title: "Object", label: "Object" }] : [] ),
     ...( onStage ? [] : [{ id: "map" as const, bl: "world", title: "Map", label: "Map" }] ),
   ];
@@ -64,7 +65,7 @@ export function PropertiesEditor() {
             </button>
           ) ) }
         </div>
-        <div className="props-body">{shown === "map" ? <MapProperties /> : shown === "brush" ? ( tool === "paint" || tool === "material" ? <PaintProperties /> : <BrushProperties /> ) : <Properties />}</div>
+        <div className="props-body">{shown === "map" ? <MapProperties /> : shown === "brush" ? ( tool === "trees" ? <TreesProperties /> : tool === "paint" || tool === "material" ? <PaintProperties /> : <BrushProperties /> ) : <Properties />}</div>
       </div>
     </>
   );

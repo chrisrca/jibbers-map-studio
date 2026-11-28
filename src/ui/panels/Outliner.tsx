@@ -4,6 +4,8 @@ import { type CustomObjectEntry, customName } from "../../core/types";
 import { BlIcon } from "../blender/BlIcon";
 import { useEditor, workspaceOf, type Collection, type Selection } from "../../map/store";
 import { TREES_COLLECTION } from "../../map/trees";
+import { objectIsTree, pieceIsTree } from "../../map/treeRules";
+import { kindKeyOf, treeKinds } from "../../viewport/tools/treeBrush";
 import { PLACEHOLDER_COLORS } from "../../viewport/render/objectsRenderer";
 import { Icon, type IconName } from "../widgets/icons";
 import { getEngine } from "../Viewport";
@@ -23,9 +25,11 @@ const pretty = ( id: string ) => id.replace( /_/g, " " ).replace( /\b\w/g, ( c )
 const collator = new Intl.Collator( undefined, { numeric: true, sensitivity: "base" } );
 const byName   = ( a: { name: string }, b: { name: string } ) => collator.compare( a.name, b.name );
 
-// ( a piece's row: its uid, name and kind; worked out once a piece, not for every piece each time one changes )
+// ( a piece's row: its uid, name and kind; worked out once a piece, not for every piece each time one changes; a tree
+// none: trees are listed by kind, as Unity's terrain lists them )
 const rows  = new WeakMap<CustomObjectEntry, string>();
 const rowOf = ( o: CustomObjectEntry ) => {
+  if ( pieceIsTree( o ) ) return "";
   let r = rows.get( o );
   if ( r === undefined ) rows.set( o, ( r = `${o.uid}
 ${customName( o )}
@@ -39,7 +43,7 @@ ${o.model?.curve && !o.model.mesh.f.length ? "curve" : "mesh"}` ) );
 function useItems(): Item[] {
   // ( each feature's and piece's uid, name and kind only: one being moved, or a fence or lift being pulled about, doesn't
   // make the list again every frame )
-  const objects = useEditor( useShallow( ( s ) => s.objects.map( ( o ) => {
+  const objects = useEditor( useShallow( ( s ) => s.objects.filter( ( o ) => !objectIsTree( o ) ).map( ( o ) => {
     const c = o.params?.color;
     return `${o.uid}\n${o.id}\n${c?.type === "String" ? c.value : ""}`;
   } ) ) );
@@ -55,7 +59,7 @@ function useItems(): Item[] {
       const col              = color ? PLACEHOLDER_COLORS[color] : undefined;
       return { sel: { kind: "object", uid }, name: labels[uid] ?? pretty( id ), dot: col !== undefined ? `#${col.toString( 16 ).padStart( 6, "0" )}` : "#9a9a9a" };
     } ),
-    ...custom.map( ( c ): Item => {
+    ...custom.filter( Boolean ).map( ( c ): Item => {
       const [uid, name, kind] = c.split( "\n" );
       return { sel: { kind: "custom", uid }, name: labels[uid] || name, icon: "cube", bl: kind === "curve" ? "outliner_ob_curve" : "outliner_ob_mesh" };
     } ),
@@ -63,6 +67,22 @@ function useItems(): Item[] {
 }
 
 const st = useEditor.getState;
+
+/**
+ * The map's tree kinds as rows: name, how many, whether they're all hidden. Worked out only when what they come from
+ * changes ( the map's objects, what's hidden, names ), not on every change to the editor's state ( the mouse moving ).
+**/
+function useTreeRows() {
+  const [objects, customObjects, hidden, labels, assetLibrary, added] = useEditor( useShallow( ( s ) => [s.objects, s.customObjects, s.hiddenInView, s.labels, s.assetLibrary, s.trees.added] as const ) );
+  return useMemo( () => {
+    const s     = useEditor.getState();
+    const kinds = treeKinds( { ...s, objects, customObjects, labels, assetLibrary, trees: { ...s.trees, added } } );
+    const shown = new Set<string>();
+    for ( const t of objects ) if ( objectIsTree( t ) && !hidden[t.uid] ) shown.add( kindKeyOf( t ) );
+    for ( const t of customObjects ) if ( pieceIsTree( t ) && !hidden[t.uid] ) shown.add( kindKeyOf( t ) );
+    return kinds.map( ( k ) => ( { key: k.key, name: k.name, count: k.count, hidden: !shown.has( k.key ) } ) );
+  }, [objects, customObjects, hidden, labels, assetLibrary, added] );
+}
 
 /**
  * Blender's Outliner: the map's contents in collections the user makes, names and nests. Click selects ( Shift/Ctrl
@@ -260,8 +280,70 @@ export function Outliner() {
     </div>
   );
 
+  // the map's trees by kind ( Unity's terrain Trees ): how many of each; its eye hides them all; a click picks it to paint
+  const trees = useTreeRows();
+  const treeUids = ( key: string ) => {
+    const s = st();
+    return [...s.objects, ...s.customObjects].filter( ( t ) => ( "id" in t ? objectIsTree( t ) : pieceIsTree( t ) ) && kindKeyOf( t ) === key ).map( ( t ) => t.uid );
+  };
+  const renderTrees = () => {
+    if ( assets || !trees.length ) return null;
+    const shut = closed.has( "terrain-trees" ) && !ql;
+    const rows = trees.filter( ( k ) => !ql || k.name.toLowerCase().includes( ql ) );
+    if ( ql && !rows.length ) return null;
+    return (
+      <div style={{ display: "contents" }}>
+        <div className="ol-row coll" style={{ ["--indent" as string]: "16px" }} title="The map's trees: saved as terrain trees">
+          <span
+            className="chev"
+            onClick={( e ) => {
+              e.stopPropagation();
+              if ( closed.has( "terrain-trees" ) ) closed.delete( "terrain-trees" );
+              else closed.add( "terrain-trees" );
+              bump( ( n ) => n + 1 );
+            }}
+          >
+            <Icon name={shut ? "chevronRight" : "chevronDown"} size={12} />
+          </span>
+          <span className="ico"><Icon name="tree" size={14} /></span>
+          <span className="name">Trees</span>
+          <span className="count">{trees.reduce( ( n, k ) => n + k.count, 0 )}</span>
+        </div>
+        { !shut && rows.map( ( k ) => {
+          const off = k.hidden;
+          return (
+            <div
+              key={k.key}
+              className="ol-row"
+              style={{ ["--indent" as string]: "32px" }}
+              title="Paint this tree"
+              onClick={() => useEditor.setState( { tool: "trees", trees: { ...st().trees, kind: k.key } } )}
+            >
+              <span className="chev" />
+              <span className="ico"><Icon name="tree" size={14} /></span>
+              <span className="name">{k.name}</span>
+              <span className="count">{k.count}</span>
+              <span
+                className={`ol-toggle${off ? " on" : ""}`}
+                title={off ? "Show in Viewport" : "Hide in Viewport"}
+                onClick={( e ) => {
+                  e.stopPropagation();
+                  st().setHidden( treeUids( k.key ), !off );
+                }}
+              >
+                <BlIcon name={off ? "hide_on" : "hide_off"} size={14} />
+              </span>
+            </div>
+          );
+        } ) }
+      </div>
+    );
+  };
+
   const renderCollection = ( c: Collection, depth: number ): React.ReactNode => {
     if ( ql && !hasMatch( c.id ) ) return null;
+    // ( the collection trees were once put in, with nothing else in it: trees are listed by kind now )
+    if ( c.id === TREES_COLLECTION && countIn( c.id ) === 0 ) return null;
     const shut = closed.has( c.id ) && !ql;
     return (
       <div key={c.id} style={{ display: "contents" }}>
@@ -329,11 +411,12 @@ export function Outliner() {
           <span className="chev" />
           <span className="ico">{assets ? <BlIcon name="outliner_collection" size={14} /> : <Icon name="mountain" size={14} />}</span>
           <span className="name">{assets ? "Scene Collection" : <RichText text={mapName} />}</span>
-          {!assets && <span className="count">{items.length}</span>}
+          {!assets && <span className="count">{items.length + trees.reduce( ( n, k ) => n + k.count, 0 )}</span>}
         </div>
+        {renderTrees()}
         {childCols( null ).map( ( c ) => renderCollection( c, 1 ) )}
         {childItems( null ).filter( matches ).map( ( it ) => renderItem( it, 1 ) )}
-        {items.length === 0 && collections.length === 0 && <div className="empty">Nothing placed yet. Right-click to make a collection.</div>}
+        {items.length === 0 && collections.length === 0 && !trees.length && <div className="empty">Nothing placed yet. Right-click to make a collection.</div>}
       </div>
       <div ref={ghost} className="ol-ghost" />
       {menu && <PopupMenu anchor={menu.at} items={menu.items} onClose={() => setMenu( null )} />}

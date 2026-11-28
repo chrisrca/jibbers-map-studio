@@ -1,5 +1,6 @@
 // The 3D view's mouse and pen: clicks and drags handed to the tool that's out, brush strokes, and the brush's ring.
 
+import { TreeStroke, treeKinds, treeMaker } from "../tools/treeBrush";
 import * as THREE from "three/webgpu";
 import { toThree, toUnity, type V3 } from "../../core/coords";
 import { history } from "../../map/history";
@@ -38,7 +39,8 @@ export class ViewportInput {
   private paintLoaded = "";
   // the object brush's stroke under way ( "starting": the pieces still coming into the map )
   // ( starting: where the brush went while the picked pieces' meshes come in, and whether it's been let go )
-  scatterStroke: ScatterStroke | { starting: [number, number][]; done: boolean } | null = null;
+  // ( Scatter's stroke, or the Trees tool's: the picked kind ready first )
+  scatterStroke: ScatterStroke | TreeStroke | { starting: [number, number][]; done: boolean } | null = null;
 
   /**
    * A sculpt stroke under way, or let go and still being laid down.
@@ -354,6 +356,33 @@ export class ViewportInput {
         if ( hit ) this.engine.placing.placeSpawn( hit );
         return;
       }
+      case "trees": {
+        if ( !hit ) return;
+        const u       = toUnity( hit ), erase = e.shiftKey ? "all" as const : e.ctrlKey ? "kind" as const : null;
+        const kind    = treeKinds().find( ( k ) => k.key === st.trees.kind ) ?? null;
+        if ( !erase && !kind ) return useEditor.getState().toast( "Pick a tree in Properties, or click one in the asset browser", "info" );
+        const pending = { starting: [[u[0], u[2]]] as [number, number][], done: false };
+        this.scatterStroke = pending;
+        try {
+          this.engine.renderer.domElement.setPointerCapture( e.pointerId );
+        } catch {
+          // ( a pointer that's gone: the stroke works without )
+        }
+        void ( erase || !kind ? Promise.resolve( null ) : treeMaker( kind, () => this.engine.customR.reloadLibrary() ) ).then( ( make ) => {
+          if ( !erase && !make ) {
+            if ( this.scatterStroke === pending ) this.scatterStroke = null;
+            return useEditor.getState().toast( "That tree couldn't be brought in", "error" );
+          }
+          const stroke = new TreeStroke( kind, make, erase );
+          for ( const [x, z] of pending.starting ) stroke.dab( x, z );
+          if ( pending.done ) stroke.end();
+          else if ( this.scatterStroke === pending ) this.scatterStroke = stroke;
+        } ).catch( ( err ) => {
+          if ( this.scatterStroke === pending ) this.scatterStroke = null;
+          useEditor.getState().toast( `Couldn't bring the tree in: ${err}`, "error" );
+        } );
+        return;
+      }
       case "scatter": {
         if ( !hit ) return;
         const u            = toUnity( hit ), erase = e.ctrlKey;
@@ -457,7 +486,7 @@ export class ViewportInput {
     if ( !e.buttons ) this.engine.shapeTool?.hover( hit );
     if ( this.scatterStroke && hit ) {
       const u = toUnity( hit );
-      if ( this.scatterStroke instanceof ScatterStroke ) this.scatterStroke.dab( u[0], u[2] );
+      if ( "dab" in this.scatterStroke ) this.scatterStroke.dab( u[0], u[2] );
       else this.scatterStroke.starting.push( [u[0], u[2]] );
     }
 
@@ -522,7 +551,7 @@ export class ViewportInput {
   updateBrushLook() {
     const st                = useEditor.getState();
     const sc                = st.sculpt, b = sc.brushes[sc.brush];
-    const painting          = st.tool === "paint", scattering = st.tool === "scatter";
+    const painting          = st.tool === "paint", scattering = st.tool === "scatter" || st.tool === "trees";
     const show              = ( st.tool === "sculpt" || painting || scattering ) && !st.designPick && ( !!this.stroke || !!this.paintStroke || ( this.engine.mouseInside && !!this.engine.cursorWorld ) ) && !this.engine.controls.riderMode && !this.engine.controls.flying;
     snowLook.showFlow.value = painting && st.paint.tool === "flow" ? 1 : 0;
     // ( every chunk's paint loaded on entering Paint Mode, not under the first dab: a 4096² mask held a stroke 0.4 s;
@@ -543,7 +572,7 @@ export class ViewportInput {
     brushLook.visible.value  = show ? 1 : 0;
     brushLook.showMask.value = sc.showMask ? 1 : 0;
     if ( !show ) return;
-    let x: number, z: number, r = painting ? st.paint.radius : scattering ? st.scatter.radius : sc.radius;
+    let x: number, z: number, r = painting ? st.paint.radius : st.tool === "trees" ? st.trees.size / 2 : scattering ? st.scatter.radius : sc.radius;
     if ( this.stroke ) {
       [x, z] = this.stroke.brushPoint;
       r      = this.stroke.radius;
@@ -590,6 +619,8 @@ export class ViewportInput {
       return what === "radius"
         ? { get: () => useEditor.getState().paint.radius, set: ( v ) => useEditor.getState().setPaint( { radius: clamp( v, 0.25, 500 ) } ) }
         : { get: () => useEditor.getState().paint.strength, set: ( v ) => useEditor.getState().setPaint( { strength: clamp( v, 0.005, 1 ) } ) };
+    if ( st.tool === "trees" && what === "radius" )
+      return { get: () => useEditor.getState().trees.size / 2, set: ( v ) => useEditor.setState( { trees: { ...useEditor.getState().trees, size: clamp( v * 2, 1, 200 ) } } ) };
     if ( st.tool === "scatter" && what === "radius" )
       return { get: () => useEditor.getState().scatter.radius, set: ( v ) => useEditor.setState( { scatter: { ...useEditor.getState().scatter, radius: clamp( v, 0.5, 200 ) } } ) };
     return null;
@@ -686,7 +717,7 @@ export class ViewportInput {
     if ( e.button === 0 && this.scatterStroke ) {
       const s            = this.scatterStroke;
       this.scatterStroke = null;
-      if ( s instanceof ScatterStroke ) s.end();
+      if ( "end" in s ) s.end();
       else s.done = true;
       return;
     }

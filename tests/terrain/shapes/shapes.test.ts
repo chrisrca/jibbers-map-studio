@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { PROFILES } from "../../../src/core/curve";
 import { history } from "../../../src/map/history";
-import { beginShapeEdit, captureStamp, commitShapeEdit, imprintOf, kickerArc, kickerHeight, lipAngleFor, newCircle, newCurve, newStamp, previewShape, resetShapes } from "../../../src/terrain/shapes/shapes";
+import { beginShapeEdit, captureStamp, commitShapeEdit, imprintOf, packStamps, unpackStamps, kickerArc, kickerHeight, lipAngleFor, newCircle, newCurve, newStamp, previewShape, resetShapes } from "../../../src/terrain/shapes/shapes";
 import { terrain } from "../../../src/terrain/terrain";
 
 // one flat 100 m chunk at 20 m, 1 m spacing
@@ -51,6 +51,27 @@ describe( "terrain shapes", () => {
     expect( out( 1    ) ).toBeGreaterThan( 20.5 );
     expect( out( 1    ) ).toBeLessThan( 23 );
     expect( out( 3    ) ).toBeCloseTo( 20, 5 ); // beyond the blend: untouched
+  } );
+
+  it( "an imprint at the ground's own spacing within its samples: a long thin piece however long, a big one coarser", () => {
+    const quad = ( x: number, z: number ) => [0, 1, 0, x, 1, 0, x, 1, z, 0, 1, 0, x, 1, z, 0, 1, z];
+    const thin = imprintOf( quad( 600, 1 ), 0.25, 4, 100000 )!;
+    expect( thin.grid.spacing ).toBe( 0.25 );
+    const big  = imprintOf( quad( 200, 200 ), 0.25, 4, 100000 )!;
+    expect( big.grid.spacing ).toBeGreaterThan( 0.25 );
+    expect( big.grid.spacing / 0.25 ).toBe( Math.round( big.grid.spacing / 0.25 ) );
+    expect( big.grid.w * big.grid.h ).toBeLessThanOrEqual( 100000 );
+  } );
+
+  it( "a stamp's samples saved packed and read back to the millimetre; older maps' lists read as they are", () => {
+    const grid  = { w: 2, h: 2, spacing: 0.25, heights: [1.234, null, -3.5, 812.007], origin: 0, dist: [0, null, 1.5, 0.244], margin: 4 };
+    const stamp = newStamp( [5, 5], grid, false, "Imprint" );
+    const saved = JSON.parse( JSON.stringify( packStamps( [stamp] ) ) ) as typeof stamp[];
+    expect( typeof saved[0].grid.heights ).toBe( "string" );
+    const back  = unpackStamps( saved )[0] as typeof stamp;
+    expect( back.grid.heights ).toEqual( grid.heights );
+    expect( back.grid.dist ).toEqual( grid.dist );
+    expect( ( unpackStamps( [stamp] )[0] as typeof stamp ).grid.heights ).toEqual( grid.heights );
   } );
 
   it( "a ramp curve goes from the start height to the end height", () => {

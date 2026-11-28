@@ -69,6 +69,7 @@ export function ToolColumn() {
             {tb( "curve", "shapeCurve", "Ramp (H)",     tool === "shape" && shapeKind === "curve", () => useEditor.setState( { tool: "shape", shapeKind: "curve" } ) )}
             {tb( "copy",  "shapeCopy",  "Copy Terrain", tool === "shape" && shapeKind === "stamp", () => useEditor.setState( { tool: "shape", shapeKind: "stamp" } ) )}
             {tb( "ski",   "skiLine",    "Ski Line",     tool === "shape" && shapeKind === "skiline", () => useEditor.setState( { tool: "shape", shapeKind: "skiline" } ) )}
+            {tb( "trees", "tree",       "Paint Trees",  tool === "trees", () => st().setTool( "trees" ) )}
           </div>
           <div className="tool-group">
             { BRUSHES.map( ( b ) =>

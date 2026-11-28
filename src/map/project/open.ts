@@ -10,10 +10,10 @@ import { fenceOf, isRepeat, withFence } from "../../pieces/fence";
 import { PART_MARK, RAIL_MARK, recoverRail, withRail } from "../../pieces/rail";
 import type { NewMapOptions } from "../../terrain/generate";
 import { dropShapeEdit } from "../../terrain/shapes/edits";
-import { type Shape, migrateFormation, resetShapes, unpackShape } from "../../terrain/shapes/shapes";
+import { type Shape, migrateFormation, resetShapes, unpackShape, unpackStamps } from "../../terrain/shapes/shapes";
 import { unbakeShapes } from "../../terrain/shapes/unbake";
 import { type ChunkInit, terrain } from "../../terrain/terrain";
-import { TREES_COLLECTION, treesOf } from "../trees";
+import { treesOf } from "../trees";
 import { loadPieceTextures, resetPieceTextures } from "../../texture/meshPaint";
 import { loadTrailData } from "../../trails/edits";
 import { history } from "../history";
@@ -79,9 +79,9 @@ async function applyProject( dir: string, p: Project, heights: Float32Array[] ) 
   for ( const key of Object.keys( chunkExtras ) ) delete ( chunkExtras[key] as { treePrototypes?: unknown } ).treePrototypes;
   const customObjects = [...pieces, ...trees.pieces];
   const objects       = [...p.objects, ...trees.objects];
-  const firstTrees    = !editor.treeUids && trees.objects.length + trees.pieces.length > 0;
-  const collections   = [...( editor.collections ?? [] ), ...( firstTrees ? [{ id: TREES_COLLECTION, name: "Trees", parent: null }] : [] )];
-  const membership    = { ...editor.membership, ...( firstTrees ? Object.fromEntries( [...trees.objects, ...trees.pieces].map( ( t ) => [t.uid, TREES_COLLECTION] ) ) : {} ) };
+  // ( trees are listed by kind in the Outliner, not put in a collection )
+  const collections   = editor.collections ?? [];
+  const membership    = { ...editor.membership };
   const locked        = editor.locked ?? customObjects.filter( isScenery ).map( ( o ) => o.uid );
   useEditor.setState( {
     projectDir:       dir,
@@ -113,7 +113,7 @@ async function applyProject( dir: string, p: Project, heights: Float32Array[] ) 
     if ( bytes ) unpackShape( uid, bytes );
   }
   // ( formations from before the studio had Map-Tools' settings: brought over )
-  useEditor.setState( { shapes: ( ( editor.shapes ?? [] ) as Shape[] ).map( ( s ) => ( s.kind === "formation" ? migrateFormation( s ) : s ) ) } );
+  useEditor.setState( { shapes: unpackStamps( ( editor.shapes ?? [] ) as Shape[] ).map( ( s ) => ( s.kind === "formation" ? migrateFormation( s ) : s ) ) } );
   // shapes that came worked into the ground ( a Unity scene's inserts ): the ground under them worked out, each one's
   // change taken as made, so moving one takes it out first
   if ( editor.unbake?.length ) {

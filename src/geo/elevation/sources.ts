@@ -266,9 +266,17 @@ export const france: DemSource = {
 const NORWAY: Box = [4.0, 57.8, 31.5, 71.3];
 const HOYDEDATA   = "https://hoydedata.no/arcgis/rest/services/DTM/ImageServer";
 
+// ( where it has no data — outside Norway, and the sea — the service answers exactly 0 rather than nothing: taken as a
+// hole, so Finland and Sweden go to the data that has them, and a map over the border is filled on its far side )
+const noneAtZero = async ( piece: Promise<ArrayBuffer> ) => {
+  const buf = await piece, v = new Float32Array( buf, 0, buf.byteLength >> 2 );
+  for ( let i = 0; i < v.length; i++ ) if ( v[i] === 0 ) v[i] = NaN;
+  return buf;
+};
+
 const norwaySampler = ( box: Box, spacing: number, onProgress?: ( f: number ) => void, signal?: AbortSignal ): Promise<Sampler> =>
   overlaps( box, NORWAY )
-    ? mercatorGrid( box, spacing, ( b, w, h, stop ) => arcgisPiece( HOYDEDATA, b, w, h, stop, true ), "Kartverket elevation", onProgress, signal )
+    ? mercatorGrid( box, spacing, ( b, w, h, stop ) => noneAtZero( arcgisPiece( HOYDEDATA, b, w, h, stop, true ) ), "Kartverket elevation", onProgress, signal )
     : Promise.resolve( () => NaN );
 
 export const norway: DemSource = {
@@ -277,6 +285,47 @@ export const norway: DemSource = {
   attribution: "Elevation: © Kartverket (CC BY 4.0)",
   levels:      [{ res: 1, label: "1 m lidar", covered: coarseCoverage( NORWAY, ( box ) => norwaySampler( box, COARSE ) ) }],
   fetch:       ( _level, box, onProgress, signal, spacing ) => norwaySampler( box, Math.max( 1, spacing ?? 0 ), onProgress, signal ),
+};
+
+// ---------------------------------------------------------------- ArcticDEM ( 2 m / 10 m, all land north of ~60° )
+
+// PGC's open mosaics ( v4.1 ): a surface model from satellite stereo photos, so forest and buildings are in it too.
+// 100 km tiles on a grid in polar stereographic metres ( EPSG:3413 ) from ( -4000 km, -4000 km ), named row_column
+// from 1; the 2 m ones in quarters, row_column_quarterRow_quarterColumn ( 1 the southern / western half ).
+const ARCTIC: Box = [-180, 59.5, 180, 84];
+const ARCTIC_DEM  = "https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v4.1";
+
+async function arcticSampler( res: 2 | 10, box: Box, spacing: number, onProgress?: ( f: number ) => void ): Promise<Sampler> {
+  if ( !overlaps( box, ARCTIC ) ) return () => NaN;
+  const [x0, y0, x1, y1] = projectBox( "EPSG:3413", box ), step = res === 2 ? 50000 : 100000;
+  const urls: string[]   = [];
+  const pad              = ( n: number ) => String( n ).padStart( 2, "0" );
+  for ( let y = Math.floor( ( y0 + 4e6 ) / step ) * step - 4e6; y <= y1; y += step )
+    for ( let x = Math.floor( ( x0 + 4e6 ) / step ) * step - 4e6; x <= x1; x += step ) {
+      const r = Math.floor( ( y + 4e6 ) / 1e5 ) + 1, c = Math.floor( ( x + 4e6 ) / 1e5 ) + 1, tile = `${pad( r )}_${pad( c )}`;
+      if ( res === 10 ) urls.push( `${ARCTIC_DEM}/10m/${tile}/${tile}_10m_v4.1_dem.tif` );
+      else {
+        const qr = ( y + 4e6 ) % 1e5 < 5e4 ? 1 : 2, qc = ( x + 4e6 ) % 1e5 < 5e4 ? 1 : 2;
+        urls.push( `${ARCTIC_DEM}/2m/${tile}/${tile}_${qr}_${qc}_2m_v4.1_dem.tif` );
+      }
+    }
+  // ( tiles missing over the sea: their reads fail and are left out )
+  return cogSampler( urls, "EPSG:3413", box, spacing, onProgress );
+}
+
+export const arcticdem: DemSource = {
+  id:          "arcticdem",
+  name:        "ArcticDEM",
+  attribution: "Elevation: ArcticDEM, Polar Geospatial Center, University of Minnesota (CC BY 4.0); DEMs created from DigitalGlobe, Inc. imagery",
+  levels:      ( [2, 10] as const ).map( ( res ) => ( {
+    res,
+    label:   `${res} m surface`,
+    covered: coarseCoverage( ARCTIC, ( box ) => arcticSampler( 10, box, COARSE ) ),
+  } ) ),
+  fetch:       ( level, box, onProgress, _signal, spacing ) => {
+    const res = level === 0 ? 2 : 10;
+    return arcticSampler( res, box, Math.max( res, spacing ?? 0 ), onProgress );
+  },
 };
 
 // ---------------------------------------------------------------- Japan: GSI DEM ( 5 m where surveyed, 10 m )
@@ -339,7 +388,7 @@ export const japan: DemSource = {
 // ---------------------------------------------------------------- all of them
 
 // All sources, the finest first: national lidar, then the whole world.
-export const SOURCES: DemSource[] = [usgs3dep, swiss, austria, canada, france, norway, japan, copernicus, terrarium];
+export const SOURCES: DemSource[] = [usgs3dep, swiss, austria, canada, france, norway, japan, arcticdem, copernicus, terrarium];
 
 /**
  * For each chunk ( its test points ), the finest level that covers all of it, or null. Every level is asked at once

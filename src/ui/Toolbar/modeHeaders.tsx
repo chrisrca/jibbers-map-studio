@@ -1,5 +1,6 @@
 // Object and Paint Mode's headers, the mode switch, and the Select and Add menus.
 
+import { treeKinds } from "../../viewport/tools/treeBrush";
 import { useState } from "react";
 import { copySelection, hasClipboard, paste } from "../../map/clipboard";
 import { realTerrainOf } from "../../map/project";
@@ -61,7 +62,24 @@ export function ScatterHeader() {
       <Slider label="Size Variation" value={sc.scaleJitter} min={0} max={0.5} step={0.01} onChange={( scaleJitter ) => set( { scaleJitter } )} fmt={( v ) => `±${Math.round( v * 100 )}%`} />
       <Slider label="Follow Slope" value={sc.followSlope} min={0} max={1} step={0.05} onChange={( followSlope ) => set( { followSlope } )} fmt={( v ) => `${Math.round( v * 100 )}%`} />
       <Slider label="Lean" value={sc.tilt} min={0} max={20} step={1} onChange={( tilt ) => set( { tilt } )} fmt={( v ) => `${Math.round( v )}°`} />
-      <label className="check" title="Lighter in game. Instances stand upright; pieces with riding settings are placed normally"><input type="checkbox" checked={sc.instanced} onChange={( e ) => set( { instanced: e.target.checked } )} /> Instanced</label>
+    </>
+  );
+}
+
+/**
+ * The Trees tool: what it paints, and how to take trees away ( its settings in Properties, as Unity's Inspector has them ).
+**/
+export function TreesHeader() {
+  const s    = useEditor( ( st ) => st.trees );
+  useEditor( ( st ) => st.objects );
+  useEditor( ( st ) => st.customObjects );
+  const kind = treeKinds().find( ( k ) => k.key === s.kind );
+  return (
+    <>
+      <span className="tool-name"><Icon name="tree" size={14} /> Paint Trees</span>
+      <span className={`muted pick-list ${kind ? "" : "none"}`}>{kind ? kind.name : "No tree"}</span>
+      <Slider label="Brush Size" log value={s.size} min={1} max={200} step={1} onChange={( size ) => useEditor.setState( { trees: { ...useEditor.getState().trees, size } } )} fmt={( v ) => `${Math.round( v )} m`} />
+      <span className="muted">Shift: erase · Ctrl: erase this tree</span>
     </>
   );
 }

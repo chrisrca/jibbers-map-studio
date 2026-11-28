@@ -77,6 +77,15 @@ function togglePick( id: string ) {
   useEditor.setState( { scatter: { ...sc, picks }, tool: "scatter", placeEntry: null } );
 }
 
+/**
+ * A card clicked with Paint Trees out: its piece a tree to paint, added to the map's trees and picked.
+**/
+function addTree( e: LibraryEntry ) {
+  const t   = useEditor.getState().trees, key = `asset:${e.id}`;
+  const add = t.added.some( ( a ) => a.key === key ) ? t.added : [...t.added, { key, name: e.name, asset: e.id }];
+  useEditor.setState( { trees: { ...t, added: add, kind: key } } );
+}
+
 export function MeshCard( { e, on }: { e: LibraryEntry; on: boolean } ) {
   const picked = useEditor( ( s ) => s.scatter.picks.includes( e.id ) );
   const url    = usePreview( () => entryPreview( e ), [e.id] );
@@ -95,7 +104,7 @@ export function MeshCard( { e, on }: { e: LibraryEntry; on: boolean } ) {
             else if ( inAssets() ) placeEntry( e.id, useEditor.getState().cursor3d );
           },
           // ( in Assets, added to the scene at the 3D cursor: Blender's Append )
-          onClick: ( ctrl ) => ( inAssets() ? placeEntry( e.id, useEditor.getState().cursor3d ) : ctrl || useEditor.getState().tool === "scatter" ? togglePick( e.id ) : useEditor.setState( { placeEntry: e.id, placeId: null, tool: "place" } ) ),
+          onClick: ( ctrl ) => ( inAssets() ? placeEntry( e.id, useEditor.getState().cursor3d ) : useEditor.getState().tool === "trees" ? addTree( e ) : ctrl || useEditor.getState().tool === "scatter" ? togglePick( e.id ) : useEditor.setState( { placeEntry: e.id, placeId: null, tool: "place" } ) ),
         } )
       }
     >

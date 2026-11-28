@@ -31,6 +31,7 @@ import { rebuilt, withPath } from "../../../viewport/tools/fenceTool";
 import { makeRail } from "./rail";
 import { RailEditor } from "./rail";
 import { NameRow, Row } from "./rows";
+import { isGameTreePiece, pieceIsTree } from "../../../map/treeRules";
 
 const SURFACES: { id: SurfaceType; label: string; tip: string }[] = [
   { id: "Generic", label: "Generic", tip: "Solid, not grindable"                       },
@@ -154,7 +155,7 @@ export function CustomProperties( { o, live, tab }: { o: CustomObjectEntry; live
           </>
         ) ) }
 
-        { ( layout || tab === "physics" ) && <>
+        { ( layout || tab === "physics" ) && !pieceIsTree( o ) && <>
         <div className="section">Riding</div>
         <label>Surface</label>
         <div className="seg">
@@ -239,7 +240,31 @@ export function CustomProperties( { o, live, tab }: { o: CustomObjectEntry; live
           </>
         ) }
 
+        </> }
+
+        {/* a terrain tree ( map/treeRules.ts ): upright, none of a piece's riding settings; the game's own always. Kept on
+        an asset too ( Assets: its Physics tab ) */}
+        { ( layout || tab === "physics" ) && <>
         <div className="section">Terrain</div>
+        <label />
+        <label className="check" title={isGameTreePiece( o ) ? "The game's own trees are always trees" : "Saved as a terrain tree: drawn with the map's trees, and the game's tree settings apply"}>
+          <input
+            type="checkbox"
+            checked={pieceIsTree( o )}
+            disabled={isGameTreePiece( o )}
+            onChange={( e ) => {
+              set( ( x ) => {
+                if ( e.target.checked ) return { ...x, tree: { color: [255, 255, 255, 255] } };
+                const { tree: _t, ...rest } = x;
+                return rest;
+              } );
+              commit();
+            }}
+          /> Tree
+        </label>
+        </> }
+
+        { layout && <>
         <label />
         <button
           className="btn small"

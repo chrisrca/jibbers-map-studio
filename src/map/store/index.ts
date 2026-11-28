@@ -1,13 +1,14 @@
 // The editor's state: the map being edited and the UI's. Terrain heights live in `terrain` ( terrain/terrain.ts ), not here,
 // because they're large typed arrays edited in place.
 
-import { create } from "zustand";
+import { create, type StateCreator } from "zustand";
 import { type CustomObjectEntry, type ObjectEntry, type SpawnEntry, customName } from "../../core/types";
 import type { V3 } from "../../core/coords";
 import { copyPiece } from "../../model/objects";
 import { NEW_GROUND } from "../../trails/ground";
 import { emptyNet } from "../../trails/trails";
 import { history } from "../history";
+import { keepTrees, TREE_DEFAULTS } from "../treeRules";
 import { namesFor, pieceName } from "../names";
 import { intoActive, newUid, workspaceOf } from "./helpers";
 import { loadPaint, loadSculpt, saveSculpt } from "./remembered";
@@ -22,7 +23,21 @@ export const testRun = { active: false };
 
 let toastId = 0;
 
-export const useEditor = create<EditorState>( ( set, get ) => ( {
+/**
+ * Every change to the map's objects and pieces with its trees kept terrain trees ( map/treeRules.ts ): the store's own
+ * actions' and outside calls to setState alike.
+**/
+const withTrees = ( config: StateCreator<EditorState> ): StateCreator<EditorState> => ( set, get, api ) => {
+  const fixed = ( ( partial: unknown, replace?: boolean ) => {
+    const next = typeof partial === "function" ? ( partial as ( s: EditorState ) => Partial<EditorState> )( get() ) : ( partial as Partial<EditorState> );
+    const kept = next && ( next.objects || next.customObjects ) ? keepTrees( next, get() ) : next;
+    return ( set as ( p: Partial<EditorState>, r?: boolean ) => void )( kept, replace );
+  } ) as typeof set;
+  api.setState = fixed;
+  return config( fixed, get, api );
+};
+
+export const useEditor = create<EditorState>()( withTrees( ( set, get ) => ( {
   projectDir:       null,
   dirty:            false,
   map:              null,
@@ -36,7 +51,8 @@ export const useEditor = create<EditorState>( ( set, get ) => ( {
   showPaths:        false,
   shapeKind:        "curve",
   gizmoMode:        "translate",
-  scatter:          { picks: [], radius: 8, spacing: 4, scaleJitter: 0.15, followSlope: 0.5, tilt: 4, instanced: true },
+  scatter:          { picks: [], radius: 8, spacing: 4, scaleJitter: 0.15, followSlope: 0.5, tilt: 4 },
+  trees:            TREE_DEFAULTS,
   colliderBrush:    { radius: 0.15, shape: "Box", surface: "Jib" },
   colliderPick:     null,
   terrainView:      { slope: false, slopeMin: 10, slopeMax: 45, slopeStep: 0, slopeOpacity: 0.85, hillshade: 0, exaggeration: 2, sunDir: 315, sunHeight: 35, contours: 0, contourOpacity: 0.5, relief: 0.75 },
@@ -324,7 +340,7 @@ export const useEditor = create<EditorState>( ( set, get ) => ( {
     const shown = uids.flatMap( ( uid ) => ( kinds.has( uid ) ? [{ kind: kinds.get( uid )!, uid }] : [] ) );
     set( { hiddenInView: {}, selection: [...s.selection.filter( ( x ) => !s.hiddenInView[x.uid] ), ...shown] } );
   },
-} ) );
+} ) ) );
 
 // another map workspace ( Layout, Sculpting, Painting ) starts with nothing selected ( Assets has a scene of its own,
 // pieces/assetScene.ts )

@@ -41,11 +41,11 @@ export async function unityImportSelftest( dir: string ) {
     log( "SNAP mlnz" );
     await sleep( 3500 );
 
-    // ---- MLNZ's terrain trees, pieces like any other ( in a Trees collection ): one clicked, dragged on the gizmo
+    // ---- MLNZ's terrain trees ( listed by kind in the Outliner, as Unity's terrain lists them ): one clicked, dragged on the gizmo
     // ( the frames timed ), copied, and another deleted; saved and opened again, as edited, trees still
     const trees  = () => st().customObjects.filter( ( o ) => o.tree );
     const trees0 = trees().length;
-    check( trees0 === 283 && trees().every( ( o ) => st().membership[o.uid] === "trees" ) && st().collections.some( ( c ) => c.id === "trees" && c.name === "Trees" ), `MLNZ: ${trees0} terrain trees as pieces, in the Trees collection` );
+    check( trees0 === 283 && trees().every( ( o ) => !st().membership[o.uid] ) && !st().collections.some( ( c ) => c.id === "trees" ), `MLNZ: ${trees0} terrain trees, in no collection ( listed by kind )` );
     // ( one with nothing else close by, to click )
     const others = st().customObjects.filter( ( o ) => !o.tree && !o.scenery );
     const tr     = trees().find( ( t ) => others.every( ( o ) => Math.hypot( o.position.x - t.position.x, o.position.z - t.position.z ) > 40 ) && trees().every( ( u ) => u === t || Math.hypot( u.position.x - t.position.x, u.position.z - t.position.z ) > 8 ) );
@@ -152,7 +152,7 @@ export async function unityImportSelftest( dir: string ) {
       await waitFor( () => ( terrain.chunks.length && trees().length ? true : null ), "MLNZ opened again", 120000 );
       await sleep( 2000 );
       const again  = trees().filter( ( x ) => Math.hypot( x.position.x - moved.position.x, x.position.z - moved.position.z ) < 1e-2 );
-      check( trees().length === trees0 && again.length === 2 && again.every( ( x ) => st().membership[x.uid] === "trees" ) && st().customObjects.length === 213 + trees0, `MLNZ: saved as terrain trees ( ${saved} ) and opened again: ${trees().length} trees ( ${trees0} ), the moved one and its copy where they were left ( ${again.length} ), ${st().customObjects.length - trees0} other pieces` );
+      check( trees().length === trees0 && again.length === 2 && st().customObjects.length === 213 + trees0, `MLNZ: saved as terrain trees ( ${saved} ) and opened again: ${trees().length} trees ( ${trees0} ), the moved one and its copy where they were left ( ${again.length} ), ${st().customObjects.length - trees0} other pieces` );
       io.stop();
       on = false;
       await ipc.writeText( joinPath( dir, "frames.json" ), JSON.stringify( seen.filter( ( f ) => f[2] !== "trees" && f[2] !== "after" ) ) );
@@ -251,7 +251,7 @@ export async function unityImportSelftest( dir: string ) {
       await waitFor( () => ( eng.veil.loading ? null : true ), "the veil", 180000 ).catch( () => null );
       await sleep( 3000 );
       const gt = () => st().objects.filter( ( o ) => o.tree );
-      check( gt().length === 1911 && gt().every( ( o ) => st().membership[o.uid] === "trees" ), `Joyosa: ${gt().length} of the game's trees as features ( 1911 ), in the Trees collection` );
+      check( gt().length === 1911, `Joyosa: ${gt().length} of the game's trees as features ( 1911 )` );
       const one = gt()[100];
       useEditor.setState( { tool: "select" } );
       await sleep( 300 );

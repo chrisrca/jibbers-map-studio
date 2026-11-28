@@ -45,7 +45,8 @@ const opened = new Map<string, Promise<GeoTIFF>>();
 export function openCog( url: string ): Promise<GeoTIFF> {
   let t = opened.get( url );
   if ( !t ) {
-    t = fromCustomClient( studioClient( url ), { allowFullFile: false, blockSize: 1 << 16 } );
+    // ( blockSize is passed on to its block cache: geotiff.js's own types leave it out for a custom client )
+    t = fromCustomClient( studioClient( url ), { allowFullFile: false, blockSize: 1 << 16 } as Parameters<typeof fromCustomClient>[1] );
     t.catch( () => opened.delete( url ) );
     opened.set( url, t );
   }
@@ -146,6 +147,7 @@ const DEFS: Record<string, string> = {
   "EPSG:3979": "+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs",
   "EPSG:2056": "+proj=somerc +lat_0=46.9524055555556 +lon_0=7.43958333333333 +k_0=1 +x_0=2600000 +y_0=1200000 +ellps=bessel +towgs84=674.374,15.056,405.346,0,0,0,0 +units=m +no_defs",
   "EPSG:3035": "+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs",
+  "EPSG:3413": "+proj=stere +lat_0=90 +lat_ts=70 +lon_0=-45 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
 };
 for ( const [k, v] of Object.entries( DEFS ) ) proj4.defs( k, v );
 

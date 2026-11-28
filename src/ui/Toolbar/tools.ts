@@ -29,7 +29,7 @@ export const showBrushSettings = () => window.dispatchEvent( new CustomEvent( "s
 // place for ground.
 export type Mode = "object" | "sculpt" | "paint";
 
-export const modeOf = ( tool: ToolId ): Mode => ( tool === "sculpt" || tool === "shape" || tool === "trail" ? "sculpt" : tool === "paint" ? "paint" : "object" );
+export const modeOf = ( tool: ToolId ): Mode => ( tool === "sculpt" || tool === "shape" || tool === "trail" || tool === "trees" ? "sculpt" : tool === "paint" ? "paint" : "object" );
 
 export const MODES: { id: Mode; label: string; tool: ToolId; key: string }[] = [
   { id: "object", label: "Object Mode",  tool: "select", key: "V" },

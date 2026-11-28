@@ -65,6 +65,8 @@ import { rampStripesSelftest } from "./terrain/rampStripes";
 import { uiFitSelftest } from "./app/uiFit";
 import { mapSizeViewSelftest } from "./app/mapSizeView";
 import { colliderSwitchSelftest } from "./app/colliderSwitch";
+import { imprintResSelftest } from "./terrain/imprintRes";
+import { paintTreesSelftest } from "./assets/paintTrees";
 import { layerStackSelftest } from "./terrain/layerStack";
 import { gameColoursSelftest } from "./game/gameColours";
 import { lookSelftest } from "./look/look";
@@ -305,6 +307,8 @@ const ROUTES: Record<string, ( dir: string ) => Promise<unknown>> = {
   uifit:        uiFitSelftest,
   mapsizeview:  mapSizeViewSelftest,
   colliderswitch: colliderSwitchSelftest,
+  imprintres:   imprintResSelftest,
+  painttrees:   paintTreesSelftest,
   layerstack:   layerStackSelftest,
   gamecolours:  gameColoursSelftest,
   vram:         vramSelftest,

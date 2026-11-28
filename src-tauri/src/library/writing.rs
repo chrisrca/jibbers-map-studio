@@ -25,6 +25,15 @@ pub(crate) fn save_entry(path: &Path, name: &str, obj: CustomObject, meshes: Ind
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
     }
+    // the studio's own settings an asset keeps (whether it's a tree): the game's file has nowhere for them, so kept
+    // beside it. Only those: a piece's others (its rail, its model) are its map's
+    let extras = extras_path(path);
+    let keep: serde_json::Map<String, serde_json::Value> = obj.studio.iter().filter(|(k, _)| ASSET_EXTRAS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    if keep.is_empty() {
+        let _ = std::fs::remove_file(&extras);
+    } else {
+        std::fs::write(&extras, serde_json::to_vec(&keep)?)?;
+    }
     let map = MapData {
         id: path.file_stem().unwrap_or_default().to_string_lossy().into(),
         name: name.into(),
@@ -60,12 +69,33 @@ pub fn save_material(dir: &Path, name: &str, mat: Material, textures: IndexMap<S
     Ok(path)
 }
 
+// The studio settings a library entry keeps beside it.
+const ASSET_EXTRAS: [&str; 1] = ["tree"];
+
+/// Where an entry's studio settings are kept: `<entry>.studio.json` beside it.
+pub(crate) fn extras_path(entry: &Path) -> PathBuf {
+    let mut s = entry.as_os_str().to_owned();
+    s.push(".studio.json");
+    PathBuf::from(s)
+}
+
+/// An entry's object with its studio settings back on it (from beside it, `extras_path`).
+pub(crate) fn with_extras(entry: &Path, mut obj: CustomObject) -> CustomObject {
+    if let Ok(b) = std::fs::read(extras_path(entry)) {
+        if let Ok(serde_json::Value::Object(m)) = serde_json::from_slice::<serde_json::Value>(&b) {
+            obj.studio.extend(m);
+        }
+    }
+    obj
+}
+
 /// Removes an entry from your library (nothing outside it).
 pub fn delete(path: &Path) -> Result<()> {
     let root = user_root()?.canonicalize()?;
     let p = path.canonicalize().with_context(|| format!("{} isn't there", path.display()))?;
     anyhow::ensure!(p.starts_with(&root) && kind_of(&p).is_some(), "not in your library");
     std::fs::remove_file(&p)?;
+    let _ = std::fs::remove_file(extras_path(&p));
     Ok(())
 }
 
