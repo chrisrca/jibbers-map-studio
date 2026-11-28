@@ -51,6 +51,8 @@ export async function saveCustomToLibrary( o: CustomObjectEntry, name = customNa
   // stored at the origin ( rotation and scale kept ), so it drops in place like any other asset
   const atOrigin                 = transformCustom( o, deltaBetween( cur, { ...cur, pos: [0, 0, 0] } ) );
   const { uid: _uid, ...object } = atOrigin;
+  // ( a tree's kind is this map's, for packing it: an asset keeps only that it's a tree )
+  if ( object.tree ) object.tree = { color: object.tree.color };
   try {
     const info = await ipc.saveCustomAsAsset( st.projectDir, st.library, object, name );
     st.toast( `Saved “${info.name}” to My assets`, "success" );

@@ -351,6 +351,7 @@ const HINTS: Record<ToolId, Hint[]> = {
   place:    [["mouseLeft", "Place"                             ], ["V",          "Done"               ], ...MOUSE_NAV],
   spawn:    [["mouseLeft", "Add a spawn"                       ], ...MOUSE_NAV],
   scatter:  [["mouseLeft", "Scatter"                           ], ["Ctrl",       "Take away"          ], ["[ ] F", "Size"], ["Ctrl click", "Pick pieces in the asset browser"], ...MOUSE_NAV],
+  trees:    [["mouseLeft", "Paint trees"                       ], ["Shift",      "Erase trees"        ], ["Ctrl", "Erase this tree"], ["[ ] F", "Size"], ...MOUSE_NAV],
   collider: [["mouseLeft", "Place a collider ( drag: longer )"], ["[ ]", "Size"], ["X", "Delete"], ...MOUSE_NAV],
   model:    [["mouseLeft", "Select"                            ], ["Shift A",    "Add"                ], ["Tab", "Edit Mode"], ...MOUSE_NAV],
   material: [["mouseLeft", "Select, or paint in Texture Paint" ], ["Ctrl",       "Erase"              ], ["[ ]", "Size"], ...MOUSE_NAV],

@@ -118,7 +118,7 @@ describe( "terrain trees as features and pieces", () => {
     expect( again.pieces[0].rotation.y ).toBeCloseTo( 190, 3 );
   } );
 
-  it( "scattered as terrain trees: saved as one prototype, its LODs kept; opened again, the brush takes them away", () => {
+  it( "a tree asset scattered stands as terrain trees: saved as one prototype, its LODs kept; opened again, the brush takes them away", () => {
     const lod   = ( i: number ) => ( { ...part, mesh: `Library/pine/LOD${i}`, lod_group_index: 0, lod_index: i } );
     const box   = { shape: "Box" as const, surface_type: "Generic" as const, local_position: { x: 0, y: 2, z: 0 }, local_rotation: { x: 0, y: 0, z: 0 }, local_scale: { x: 1, y: 1, z: 1 }, center: { x: 0, y: 0, z: 0 }, size: { x: 0.6, y: 4, z: 0.6 }, radius: 0, height: 0, direction: 1, mesh_ref: "" };
     const pine  = {
@@ -126,15 +126,17 @@ describe( "terrain trees as features and pieces", () => {
       surface_type: "Generic", can_stabilize: true, can_rotate: true, can_magnetize: true, intended_up_method: 0, disable_distance_culling: false, timed_visibility: false, visible_from_hour: 0, visible_until_hour: 24,
       position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 },
       parts: [lod( 0 ), lod( 1 )], colliders: [box], lod_groups: [{ local_position: { x: 0, y: 0, z: 0 }, lods: [{ screen_relative_height: 0.4 }, { screen_relative_height: 0.05 }] }], lights: [],
+      // ( Tree ticked on it )
+      tree: { color: [255, 255, 255, 255] },
     } as unknown as Omit<CustomObjectEntry, "uid">;
     const templates = [{ id: "pine", name: "Pine", object: pine }];
-    useEditor.setState( { customObjects: [], scatter: { ...useEditor.getState().scatter, instanced: true, scaleJitter: 0.2 } } );
+    useEditor.setState( { customObjects: [], scatter: { ...useEditor.getState().scatter, scaleJitter: 0.2, tilt: 10 } } );
     const stroke = new ScatterStroke( templates, false ) as unknown as { drop: ( t: unknown, at: number[] ) => void; end: () => void };
     stroke.drop( templates[0], [200, 30, 0] );
     stroke.drop( templates[0], [260, 40, 50] );
     stroke.end();
     const pieces = useEditor.getState().customObjects;
-    expect( pieces.every( ( o ) => o.tree?.kind && Math.abs( o.rotation.x ) < 1e-6 && Math.abs( o.rotation.z ) < 1e-6 && Math.abs( o.scale.x - o.scale.z ) < 1e-9 ) ).toBe( true );
+    expect( pieces.every( ( o ) => o.tree && !o.can_stabilize && Math.abs( o.rotation.x ) < 1e-6 && Math.abs( o.rotation.z ) < 1e-6 && Math.abs( o.scale.x - o.scale.z ) < 1e-9 ) ).toBe( true );
     const back = packTrees( [chunk], [], pieces );
     expect( back.pieces ).toEqual( [] );
     expect( back.protos.a ).toHaveLength( 1 );
@@ -151,8 +153,7 @@ describe( "terrain trees as features and pieces", () => {
     expect( useEditor.getState().customObjects.map( ( o ) => o.position.x ) ).toEqual( [expect.closeTo( 200, 3 )] );
   } );
 
-  it( "Instanced ( on by default ): a piece with a riding surface or set hours is dropped as a piece of its own", () => {
-    expect( useEditor.getState().scatter.instanced ).toBe( true );
+  it( "a piece that isn't a tree, scattered, is a piece of its own: its riding surface kept", () => {
     const box   = { ...piece0(), surface_type: "Jib" } as unknown as Omit<CustomObjectEntry, "uid">;
     const lamp  = { ...piece0(), timed_visibility: true, visible_from_hour: 18 } as unknown as Omit<CustomObjectEntry, "uid">;
     useEditor.setState( { customObjects: [] } );

@@ -9,7 +9,7 @@
 export { type EdgeMode, type CurveShape, type CircleShape, type StampShape, type StampGrid, type FormationShape, type PaintShape, type Shape, newCurve, newCircle, newStamp, newFormation, newSkiLine, easeInOut, type SkiLineShape, type SkiLineNode, type SkiLineFeature, type SkiLineStripe } from "./types";
 export { formationGrid, formationChunk, insideBy, peakPoint, simulates } from "./formation";
 export { FORMATION_PRESETS, applyPreset, fitFormation, formationSettings, migrateFormation, type FormationSettings } from "./presets";
-export { captureStamp, imprintOf } from "./stamp";
+export { captureStamp, imprintOf, packStamps, unpackStamps } from "./stamp";
 export { shapeBounds, kickerArc, lipAngleFor, kickerHeight, shapeHeightAt } from "./height";
 export { adoptShape, clearStripesUnder, settleShape, bakeShapeIn, packShape, unpackShape, shapeChanges, previewShape, previewShapeSoon, settleShapes, shapesBusy, setRockLayers, setShapeDoc, layerOf, trailsChanging, trailsMoved, shapesRebased, shapesLift, whenShapesSettled, type ShapeEdit, beginShapeEdit, commitShapeEdit, removeShape, resetShapes, groundWithout } from "./apply";
 

@@ -121,5 +121,6 @@ pub fn material_of(obj: &CustomObject) -> Option<Material> {
 /// The object in a library entry (a piece, or a material's carrier).
 pub fn read_object(path: &Path) -> Result<CustomObject> {
     let map = crate::jbrmap::load(path)?;
-    map.chunks.into_iter().next().and_then(|c| c.custom_objects.into_iter().next()).context("empty library entry")
+    let obj = map.chunks.into_iter().next().and_then(|c| c.custom_objects.into_iter().next()).context("empty library entry")?;
+    Ok(super::with_extras(path, obj))
 }

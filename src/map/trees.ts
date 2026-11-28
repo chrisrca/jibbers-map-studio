@@ -92,7 +92,7 @@ function stillKind( o: CustomObjectEntry, kind: TreeKind ): boolean {
 // scattered tree's library piece it came from isn't kept )
 const plainPiece = ( o: CustomObjectEntry ) =>
   o.surface_type === "Generic" && !o.can_stabilize && !o.can_rotate && !o.can_magnetize && !o.intended_up_method && !o.disable_distance_culling && !o.timed_visibility && !o.lights.length &&
-  !["rail", "kitColliders", "scenery", "model", "fence"].some( ( k ) => k in o ) && ( !o.source || !!o.tree?.kind );
+  !["rail", "kitColliders", "scenery", "model", "fence"].some( ( k ) => k in o ) && ( !o.source || !!o.tree );
 
 // ( a kind as its settings, worked out once a kind: a copied tree's is a copy of it )
 const kindKeys = new WeakMap<TreeKind, string>();
@@ -136,8 +136,9 @@ export function packTrees( chunks: Box[], objects: ObjectEntry[], pieces: Custom
     }
     // ( the kind it came as; changed since, its own parts and colliders out of the world, a kind of its own )
     const kind = o.tree.kind && stillKind( o, o.tree.kind ) ? o.tree.kind : null;
-    const own  = kind ?? ( ( l ) => ( { parts: l.parts, colliders: l.colliders, lod_groups: l.lod_groups } ) )( transformCustom( o, pieceMatrix( o ).invert() ) );
-    put( c, kind ? kindKey( kind ) : JSON.stringify( own ), () => ( { object_id: "", ...own } ), { uid: o.uid, at, w: o.scale.x, h: o.scale.y, turn, color: o.tree.color } );
+    const own  = kind ?? tidy( ( ( l ) => ( { parts: l.parts, colliders: l.colliders, lod_groups: l.lod_groups } ) )( transformCustom( o, pieceMatrix( o ).invert() ) ) );
+    // ( painted or placed from an asset: one prototype for every tree of it, whatever a float's last bits )
+    put( c, kind ? kindKey( kind ) : o.source?.id ? `asset:${o.source.id}` : roundedKey( own ), () => ( { object_id: "", ...own } ), { uid: o.uid, at, w: o.scale.x, h: o.scale.y, turn, color: o.tree.color } );
   }
   // ( each prototype's trees as its instances, in chunk order )
   for ( const c of chunks )
@@ -154,6 +155,26 @@ export function packTrees( chunks: Box[], objects: ObjectEntry[], pieces: Custom
     }
   return { protos, objects: restObjects, pieces: restPieces, uids };
 }
+
+// ( a tree's own shape as a key: its numbers rounded, so trees of one kind worked out from where each stands come to
+// the same prototype whatever a float's last bits )
+// ( a tree's own shape worked out from where it stands, its numbers to a micrometre: no float's last bits in the file )
+const tidy = <T>( v: T ): T => JSON.parse( JSON.stringify( v, ( _k, x ) => ( typeof x === "number" ? Math.round( x * 1e6 ) / 1e6 || 0 : x ) ) ) as T;
+
+const roundedKey = ( own: TreeKind ) => {
+  // ( a turn's angles the same however many times round: 359.99999° is 0° )
+  const angle = ( v: number ) => {
+    const a = ( ( Math.round( v * 1e3 ) / 1e3 ) % 360 + 360 ) % 360;
+    return a === 360 ? 0 : a;
+  };
+  const round = ( v: unknown, turn = false ): unknown => {
+    if ( typeof v === "number" ) return turn ? angle( v ) : Math.round( v * 1e4 ) / 1e4 || 0;
+    if ( Array.isArray( v ) ) return v.map( ( x ) => round( x ) );
+    if ( v && typeof v === "object" ) return Object.fromEntries( Object.entries( v ).map( ( [k, x] ) => [k, round( x, k === "local_rotation" || turn )] ) );
+    return v;
+  };
+  return JSON.stringify( round( own ) );
+};
 
 function withoutTree<T extends { tree?: TreeMark }>( o: T ): T {
   const { tree: _t, ...rest } = o;

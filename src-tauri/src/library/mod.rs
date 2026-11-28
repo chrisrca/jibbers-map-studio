@@ -89,6 +89,25 @@ mod tests {
     use serde::Deserialize;
     use userassets::ImportOpts;
 
+    /// A piece saved as an asset keeps whether it's a tree (beside it: the game's file has nowhere for it), read back
+    /// with it; its map's own settings (a rail) don't go with it.
+    #[test]
+    fn an_asset_keeps_that_its_a_tree() {
+        let dir = std::env::temp_dir().join(format!("jibbers-tree-asset-{}", std::process::id()));
+        let path = dir.join("Pine.jbrasset");
+        let mut obj = CustomObject::default();
+        obj.studio.insert("tree".into(), serde_json::json!({ "color": [255, 255, 255, 255] }));
+        obj.studio.insert("rail".into(), serde_json::json!({ "points": [] }));
+        save_entry(&path, "Pine", obj, IndexMap::new(), IndexMap::new()).unwrap();
+        let back = read_object(&path).unwrap();
+        assert_eq!(back.studio.get("tree"), Some(&serde_json::json!({ "color": [255, 255, 255, 255] })));
+        assert!(!back.studio.contains_key("rail"));
+        // ( saved again without it: not a tree any more )
+        save_entry(&path, "Pine", CustomObject::default(), IndexMap::new(), IndexMap::new()).unwrap();
+        assert!(!read_object(&path).unwrap().studio.contains_key("tree"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn euler_round_trip() {
         for e in [[10.0, 20.0, 30.0], [0.0, 270.0, 0.0], [350.0, 45.0, 5.0]] {

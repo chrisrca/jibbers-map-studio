@@ -81,7 +81,7 @@ fn keys_of(lib: &Path) -> Result<std::sync::Arc<(HashSet<String>, HashSet<String
 /// library path to record in the project.
 pub fn add_to_project(project_dir: &Path, asset: &Path) -> Result<(CustomObject, String)> {
     let a = crate::jbrmap::load(asset).with_context(|| format!("read asset {}", asset.display()))?;
-    let obj = a.chunks.first().and_then(|c| c.custom_objects.first()).cloned().context("asset has no object")?;
+    let obj = crate::library::with_extras(asset, a.chunks.first().and_then(|c| c.custom_objects.first()).cloned().context("asset has no object")?);
     merge_into_project(project_dir, a.mesh_library, a.texture_library)?;
     Ok((obj, PROJECT_LIBRARY.into()))
 }
@@ -93,8 +93,8 @@ pub fn add_many_to_project(project_dir: &Path, assets: &[PathBuf]) -> Result<Vec
         .map(|asset| crate::jbrmap::load(asset).with_context(|| format!("read asset {}", asset.display())))
         .collect::<Result<_>>()?;
     let (mut meshes, mut textures, mut objects) = (IndexMap::new(), IndexMap::new(), vec![]);
-    for a in loaded {
-        objects.push(a.chunks.first().and_then(|c| c.custom_objects.first()).cloned().context("asset has no object")?);
+    for (a, path) in loaded.into_iter().zip(assets) {
+        objects.push(crate::library::with_extras(path, a.chunks.first().and_then(|c| c.custom_objects.first()).cloned().context("asset has no object")?));
         meshes.extend(a.mesh_library);
         textures.extend(a.texture_library);
     }
@@ -111,7 +111,7 @@ pub fn merge_into_project(project_dir: &Path, meshes: IndexMap<String, MeshData>
 /// An asset saved over since it was placed: its meshes and textures replace the project's copies of them; its object.
 pub fn refresh_in_project(project_dir: &Path, asset: &Path) -> Result<CustomObject> {
     let a = crate::jbrmap::load(asset).with_context(|| format!("read asset {}", asset.display()))?;
-    let obj = a.chunks.first().and_then(|c| c.custom_objects.first()).cloned().context("asset has no object")?;
+    let obj = crate::library::with_extras(asset, a.chunks.first().and_then(|c| c.custom_objects.first()).cloned().context("asset has no object")?);
     merge(project_dir, a.mesh_library, a.texture_library, true)?;
     Ok(obj)
 }

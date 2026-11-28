@@ -1,7 +1,7 @@
 // Stamps: ground copied into a grid, or a piece's top surface pressed in ( its imprint ), and read back.
 
 import { terrain } from "../../terrain";
-import type { StampGrid } from "./types";
+import type { Shape, StampGrid } from "./types";
 
 // Longest a copy may be on each side, in samples ( keeps saved projects small ).
 const MAX_STAMP_SAMPLES = 320;
@@ -27,12 +27,16 @@ export function captureStamp( minx: number, minz: number, maxx: number, maxz: nu
   return { w, h, spacing, heights, origin };
 }
 
+// The most samples an imprint may have ( past it, a bigger spacing: its grid is kept in the map's file ). 4M: a piece
+// up to about 500 m square at the ground's own 0.24 m, a long thin one ( a rail, a line ) however long
+export const IMPRINT_MAX_SAMPLES = 2048 * 2048;
+
 /**
  * An object pressed into the ground: `tris` its triangles ( Unity coordinates, 9 numbers each ) drawn from above onto
  * the terrain's lattice ( `sp` apart, or a multiple of it for a big object ): its top surface where it covers, and for
  * `margin` metres around it the height of its nearest covered sample with the distance to it ( see StampGrid.dist ).
 **/
-export function imprintOf( tris: ArrayLike<number>, sp: number, margin: number, maxSide = 320 ): { center: [number, number]; grid: StampGrid } | null {
+export function imprintOf( tris: ArrayLike<number>, sp: number, margin: number, maxSamples = IMPRINT_MAX_SAMPLES ): { center: [number, number]; grid: StampGrid } | null {
   let minx = Infinity, minz = Infinity, maxx = -Infinity, maxz = -Infinity;
   for ( let k = 0; k < tris.length; k += 3 ) {
     minx = Math.min( minx, tris[k] );
@@ -41,7 +45,11 @@ export function imprintOf( tris: ArrayLike<number>, sp: number, margin: number, 
     maxz = Math.max( maxz, tris[k + 2] );
   }
   if ( !( maxx >= minx ) ) return null;
-  const spacing = sp * Math.max( 1, Math.ceil( Math.max( maxx - minx, maxz - minz, 0 ) / sp / ( maxSide - 1 - ( 2 * margin ) / sp ) ) );
+  // ( the ground's own, or the least whole number of it that keeps it within `maxSamples` )
+  const across  = ( k: number ) => ( Math.ceil( ( maxx - minx + 2 * margin ) / ( sp * k ) ) + 2 ) * ( Math.ceil( ( maxz - minz + 2 * margin ) / ( sp * k ) ) + 2 );
+  let k         = 1;
+  while ( across( k ) > maxSamples ) k++;
+  const spacing = sp * k;
   // on the lattice, so the copy lands exactly on the terrain's samples
   const x0      = Math.floor( ( minx - margin ) / spacing ) * spacing, z0 = Math.floor( ( minz - margin ) / spacing ) * spacing;
   const w       = Math.round( ( Math.ceil( ( maxx + margin ) / spacing ) * spacing - x0 ) / spacing ) + 1;
@@ -120,4 +128,38 @@ export function stampSample( g: StampGrid, u: number, v: number ): number | null
     return n ?? null;
   }
   return ( a * ( 1 - fu ) + b * fu ) * ( 1 - fv ) + ( c * ( 1 - fu ) + d * fu ) * fv;
+}
+
+/**
+ * A stamp's samples as kept in the map's file: one string each ( 32-bit floats, a gap NaN, base64 ), not a list of
+ * numbers ( written a number a line, a big imprint's were tens of MB ). Read back to the millimetre they're kept to.
+**/
+const PACKED = "f32:";
+function packSamples( v: ( number | null )[] ): string {
+  const f = new Float32Array( v.length );
+  for ( let i = 0; i < v.length; i++ ) f[i] = v[i] ?? NaN;
+  const b = new Uint8Array( f.buffer );
+  let out = "";
+  for ( let i = 0; i < b.length; i += 0x8000 ) out += String.fromCharCode( ...b.subarray( i, i + 0x8000 ) );
+  return PACKED + btoa( out );
+}
+function unpackSamples( v: unknown ): ( number | null )[] | undefined {
+  if ( typeof v !== "string" ) return v as ( number | null )[] | undefined;
+  const bin = atob( v.slice( PACKED.length ) ), b = new Uint8Array( bin.length );
+  for ( let i = 0; i < bin.length; i++ ) b[i] = bin.charCodeAt( i );
+  return Array.from( new Float32Array( b.buffer ), ( x ) => ( Number.isNaN( x ) ? null : Math.round( x * 1000 ) / 1000 ) );
+}
+
+/**
+ * The map's shapes as saved: stamps' samples packed ( see packSamples ).
+**/
+export function packStamps( shapes: Shape[] ): unknown[] {
+  return shapes.map( ( s ) => ( s.kind === "stamp" ? { ...s, grid: { ...s.grid, heights: packSamples( s.grid.heights ), ...( s.grid.dist ? { dist: packSamples( s.grid.dist ) } : {} ) } } : s ) );
+}
+
+/**
+ * The map's shapes as read: stamps' samples as numbers again ( a list as older maps kept them, or packed ).
+**/
+export function unpackStamps( shapes: Shape[] ): Shape[] {
+  return shapes.map( ( s ) => ( s.kind === "stamp" ? { ...s, grid: { ...s.grid, heights: unpackSamples( s.grid.heights )!, ...( s.grid.dist ? { dist: unpackSamples( s.grid.dist ) } : {} ) } } : s ) );
 }

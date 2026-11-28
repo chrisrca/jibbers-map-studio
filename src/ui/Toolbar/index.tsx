@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useEditor } from "../../map/store";
 import { AssetsHeader, AssetsToolSettings, useAssetMode } from "../blender/AssetsUI";
 import { Icon } from "../widgets/icons";
-import { ColliderHeader, DesignHeader, PaintHeader, PickHeader, ScatterHeader, SelectHeader } from "./modeHeaders";
+import { ColliderHeader, DesignHeader, PaintHeader, PickHeader, ScatterHeader, SelectHeader, TreesHeader } from "./modeHeaders";
 import { BrushHeader, ShapeHeader, TrailHeader } from "./terrainHeaders";
 import { TexturePaintSettings } from "./texturePaint";
 
@@ -48,6 +48,7 @@ export function ToolHeader() {
             {s.tool === "shape" && <ShapeHeader />}
             {s.tool === "spawn" && <span className="tool-name"><Icon name="spawn" size={14} /> Add Spawn</span>}
             {s.tool === "scatter" && <ScatterHeader />}
+            {s.tool === "trees" && <TreesHeader />}
             {s.tool === "collider" && <ColliderHeader />}
           </>
         ) }

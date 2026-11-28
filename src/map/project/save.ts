@@ -4,7 +4,7 @@ import { ipc, joinPath } from "../../core/ipc";
 import type { Project } from "../../core/types";
 import { savePaint } from "../../paint/ground";
 import { mapState } from "../../pieces/assetScene";
-import { packShape, shapeChanges, whenShapesSettled } from "../../terrain/shapes/shapes";
+import { packShape, packStamps, shapeChanges, whenShapesSettled } from "../../terrain/shapes/shapes";
 import { terrain } from "../../terrain/terrain";
 import { packTrees } from "../trees";
 import { savePieceTextures } from "../../texture/meshPaint";
@@ -41,7 +41,7 @@ export function currentProject(): Project | null {
     library:       s.library,
     editor: {
       jibFix:      2,
-      shapes:      s.shapes,
+      shapes:      packStamps( s.shapes ),
       // the shapes whose change in the ground is kept in shapes/<uid>.bin
       shapePatches: shapeChanges().map( ( [uid] ) => uid ),
       trails:      trailEditorData(),
