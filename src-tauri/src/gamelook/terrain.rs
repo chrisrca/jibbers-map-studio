@@ -100,7 +100,8 @@ mod tests {
         assert!(out.join("terrain/snow.png").exists() && out.join("terrain/rock.png").exists() && out.join("terrain/snownormal.png").exists());
         // ( the map's ground's: Custom/PisteSnow, its snow tiled every 1 / ( 0.01 × 12 ) m )
         assert_eq!(v["shader"], "Custom/PisteSnow");
-        assert!((v["rockColor"][0].as_f64().unwrap() - 0.849).abs() < 0.01);
+        // ( the full game's: the Playtest's was 0.849 )
+        assert!((v["rockColor"][0].as_f64().unwrap() - 0.950).abs() < 0.01);
         assert!((v["snowTexTiling"].as_f64().unwrap() - 12.0).abs() < 1e-4);
     }
 }

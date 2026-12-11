@@ -504,8 +504,7 @@ export class ViewportInput {
       this.engine.placing.ghost.visible = true;
       this.engine.placing.ghost.position.copy( hit );
       this.engine.placing.ghost.quaternion.copy( this.engine.placing.placementRotation( hit ) );
-      const sc = st.defaultPlaceholderScale;
-      this.engine.placing.ghost.scale.setScalar( sc );
+      this.engine.placing.ghost.scale.setScalar( this.engine.placing.scaleFor( st.placeId ) );
     } else this.engine.placing.ghost.visible = false;
 
     if ( this.paintStroke && hit ) {

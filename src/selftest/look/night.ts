@@ -14,7 +14,7 @@ import { useEditor } from "../../map/store";
 export async function nightSelftest( dir: string ) {
   try {
     const P   = await import( "../../map/project" );
-    const src = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Jibbers Playtest\\Jibbers_Data\\StreamingAssets\\Maps\\joyosa-park.jbrmap";
+    const src = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Jibbers\\Jibbers_Data\\StreamingAssets\\Maps\\joyosa-park.jbrmap";
     await P.importMap( src, joinPath( dir, "joyosa-night.jbrproj" ) );
     const eng = await waitFor( () => getEngine(), "engine", 60000 );
     await eng.ready;

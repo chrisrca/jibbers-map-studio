@@ -19,7 +19,7 @@ export async function liftsSelftest( dir: string ) {
   try {
     const P              = await import( "../../map/project" );
     const { liftPieces } = await import( "../../pieces/lift" );
-    const src            = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Jibbers Playtest\\Jibbers_Data\\StreamingAssets\\Maps\\joyosa-park.jbrmap";
+    const src            = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Jibbers\\Jibbers_Data\\StreamingAssets\\Maps\\joyosa-park.jbrmap";
     const proj           = joinPath( dir, "joyosa.jbrproj" );
     await P.importMap( src, proj );
     const eng = await waitFor( () => getEngine(), "engine", 60000 );

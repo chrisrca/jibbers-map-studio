@@ -29,6 +29,15 @@ export async function loadLibrary() {
   const text         = await ipc.readText( joinPath( info.libraryDir, "placeholders", "placeholders.json" ) );
   const placeholders = JSON.parse( text ) as PlaceholderInfo[];
   useEditor.setState( { libraryDir: info.libraryDir, placeholders } );
+  // the features the game lists that the app has no model of, beside them ( once the game's look is read )
+  void ipc
+    .gameCatalog()
+    .then( ( found ) => {
+      const have = new Set( placeholders.map( ( p ) => p.id ) );
+      const more = found.filter( ( f ) => !have.has( f.id ) ).map( ( f ): PlaceholderInfo => ( { ...f, name: f.id, file: "", forceUniformScale: false, triangles: 0, game: true } ) );
+      if ( more.length ) useEditor.setState( { placeholders: [...placeholders, ...more] } );
+    } )
+    .catch( ( e ) => console.warn( "game catalog", e ) );
   return info;
 }
 

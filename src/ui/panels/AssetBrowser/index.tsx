@@ -10,7 +10,7 @@ import { pickAndImportAny } from "../../importAny";
 import { entryObject } from "../../previews";
 import { getEngine } from "../../Viewport";
 import { Icon } from "../../widgets/icons";
-import { LIFT_NAMES, LiftCard, MapMaterialCard, MaterialCard, MeshCard, PreviewsPending } from "./cards";
+import { GameFeatureCard, LIFT_NAMES, LiftCard, MapMaterialCard, MaterialCard, MeshCard, PreviewsPending, gameFeatureName } from "./cards";
 import { LibraryMapsDialog } from "./LibraryMapsDialog";
 
 // A folder in the catalog tree ( three levels deep ), with how many items are under it.
@@ -41,6 +41,11 @@ export function AssetBrowser() {
   const placeId                 = useEditor( ( s ) => s.placeId       );
   const placeholders            = useEditor( ( s ) => s.placeholders  );
   const lifts                   = useMemo( () => placeholders.filter( ( p ) => p.lift ).map( ( p ) => p.id ), [placeholders] );
+  // the game's features the app has no model of ( its test pieces, and lifts without their line, aside )
+  const gameOnly                = useMemo(
+    () => placeholders.filter( ( p ) => p.game && !/^test|placeholder|\(\d+\)/i.test( p.id ) && !p.parameters.some( ( q ) => q.name === "speed" ) ).map( ( p ) => p.id ).sort( ( a, b ) => a.localeCompare( b, undefined, { numeric: true, sensitivity: "base" } ) ),
+    [placeholders],
+  );
   const tool                    = useEditor( ( s ) => s.tool );
   const [tab,      setTab     ] = useState<"mesh" | "material">( "mesh" );
   // ( the map's pieces for their materials, on the Materials tab only: pieces being moved don't redraw every card )
@@ -85,6 +90,10 @@ export function AssetBrowser() {
     const known = new Set( library.filter( ( e ) => e.material ).map( ( e ) => materialKey( e.material! ) ) );
     return mapMaterials( customObjects ).filter( ( m ) => !known.has( m.key ) && ( !ql || materialName( m.material ).toLowerCase().includes( ql ) ) );
   }, [tab, library, customObjects, ql, cat] );
+  const liftsShown = tab === "mesh" && ( cat === "" || cat === "Lifts" ) ? lifts.filter( ( id ) => !ql || ( LIFT_NAMES[id] ?? id ).toLowerCase().includes( ql ) ) : [];
+  const gameShown  = tab === "mesh" && ( cat === "" || cat === "Game objects" ) ? gameOnly.filter( ( id ) => !ql || gameFeatureName( id ).toLowerCase().includes( ql ) ) : [];
+  const libShown   = tab === "mesh" ? ( cat === "Lifts" || cat === "Game objects" ? 0 : shown.length ) : cat === "In this map" ? 0 : shown.length;
+  const cardCount  = liftsShown.length + gameShown.length + libShown + mapMats.length;
   const switchTab = ( t: "mesh" | "material" ) => {
     setTab( t );
     setCat( "" );
@@ -135,6 +144,13 @@ export function AssetBrowser() {
               <span className="count">{lifts.length}</span>
             </div>
           ) }
+          { tab === "mesh" && gameOnly.length > 0 && (
+            <div className={`catalog ${cat === "Game objects" ? "on" : ""}`} onClick={() => setCat( "Game objects" )}>
+              <Icon name="folder" size={14} />
+              <span className="name">Game objects</span>
+              <span className="count">{gameOnly.length}</span>
+            </div>
+          ) }
           { tab === "material" && (
             <div className={`catalog ${cat === "In this map" ? "on" : ""}`} onClick={() => setCat( "In this map" )}>
               <Icon name="mountain" size={14} />
@@ -143,12 +159,13 @@ export function AssetBrowser() {
           ) }
         </div>
         <div className="grid">
-          {tab === "mesh" && ( cat === "" || cat === "Lifts" ) && lifts.filter( ( id ) => !ql || ( LIFT_NAMES[id] ?? id ).toLowerCase().includes( ql ) ).map( ( id ) => <LiftCard key={id} id={id} on={tool === "place" && placeId === id} /> )}
+          {tab === "mesh" && ( cat === "" || cat === "Lifts" ) && liftsShown.map( ( id ) => <LiftCard key={id} id={id} on={tool === "place" && placeId === id} /> )}
           { tab === "mesh"
-            ? cat !== "Lifts" && shown.map( ( e ) => <MeshCard key={e.id} e={e} on={tool === "place" && placeEntryId === e.id} /> )
+            ? cat !== "Lifts" && cat !== "Game objects" && shown.map( ( e ) => <MeshCard key={e.id} e={e} on={tool === "place" && placeEntryId === e.id} /> )
             : cat !== "In this map" && shown.map( ( e ) => <MaterialCard key={e.id} e={e} /> ) }
+          {tab === "mesh" && ( cat === "" || cat === "Game objects" ) && gameShown.map( ( id ) => <GameFeatureCard key={id} id={id} on={tool === "place" && placeId === id} /> )}
           {mapMats.map( ( m ) => <MapMaterialCard key={m.key} m={m} /> )}
-          {shown.length + mapMats.length === 0 && <div className="muted" style={{ padding: 8 }}>Nothing here{q ? ` matches “${q}”` : ""}.</div>}
+          {cardCount === 0 && <div className="muted" style={{ padding: 8 }}>Nothing here{q ? ` matches “${q}”` : ""}.</div>}
         </div>
       </div>
       {mapsOpen && <LibraryMapsDialog onClose={() => setMapsOpen( false )} />}

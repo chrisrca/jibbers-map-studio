@@ -40,6 +40,8 @@ export class StoreSync {
       else if ( s.customObjects !== prev.customObjects && !this.engine.curveEd.modal ) this.engine.curveEd.sync();
     }
     if ( s.placeId       !== prev.placeId       ) this.engine.placing.updateGhostGeometry();
+    // ( the game's own list come in beside the placeholders )
+    if ( s.placeholders  !== prev.placeholders  && this.engine.lib ) { this.engine.lib.infos = s.placeholders; this.engine.objectsR?.refitUnknown(); }
     if ( s.projectDir    !== prev.projectDir    && s.projectDir ) this.engine.veil.arm();
     // ( another map: nothing picked or being drawn from the last one )
     if ( s.projectDir    !== prev.projectDir    ) { this.engine.shapeTool?.reset(); this.engine.skiLineTool?.reset(); }

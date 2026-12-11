@@ -433,8 +433,11 @@ impl Probe {
 
     pub(crate) unsafe fn tick(&mut self, a: &Api, link: &Link) {
         let u = link.unity.as_ref().unwrap();
-        if !self.renderers_done && link.scene(a) == "Main" {
+        // ( and again when asked: studio-renderers.req, taken away — the map's objects are still coming in at first )
+        let again = jibbers_dir().join("studio-renderers.req");
+        if (!self.renderers_done || again.exists()) && link.scene(a) == "Main" {
             self.renderers_done = true;
+            let _ = std::fs::remove_file(&again);
             let v = self.renderers(a, link);
             let _ = std::fs::write(jibbers_dir().join("studio-renderers.json"), v.to_string());
         }
@@ -515,6 +518,10 @@ impl Probe {
             let at = t.and_then(|t| call(t, "get_position", &[], &mut [])).and_then(|p| a.unbox::<[f32; 3]>(p)).unwrap_or_default();
             let p1 = t.and_then(|t| call(t, "get_parent", &[], &mut []));
             let p2 = p1.and_then(|t| call(t, "get_parent", &[], &mut []));
+            // ( the terrain's trees aside: thousands of them, the map's pieces lost among them )
+            if name(p2) == "Trees" {
+                continue;
+            }
             let values = |mat: Ptr| {
                 let mut values = serde_json::Map::new();
                 for p in props {
@@ -545,7 +552,7 @@ impl Probe {
                 "values": values(mat),
                 "materials": all,
             }));
-            if out.len() >= 6000 {
+            if out.len() >= 20000 {
                 break;
             }
         }

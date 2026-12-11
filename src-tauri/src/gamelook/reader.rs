@@ -81,7 +81,8 @@ impl Reader<'_> {
                     }
                     // column-major
                     let matrix: Vec<f64> = (0..16).map(|k| m[k % 4][k / 4]).collect();
-                    for pc in pieces {
+                    // (one with nothing in it aside: the full game's fence_tux_1x2_connector_02 has one)
+                    for pc in pieces.into_iter().filter(|pc| pc.n > 0) {
                         let mut rv = json!({ "mesh": pc.file, "meshName": pc.name, "vertexCount": pc.n, "submeshes": pc.subs, "matrix": matrix, "materials": mats });
                         if let Some(sp) = pc.spin {
                             rv["spin"] = sp;
@@ -281,8 +282,9 @@ impl Reader<'_> {
             return Ok(Some(f.clone()));
         }
         let t = self.g.read(at)?;
-        if !matches!(t.get("m_TextureFormat").i(), 3 | 4 | 10 | 12) {
-            eprintln!("game look: texture format {} not read", t.get("m_TextureFormat").i());
+        // (BC4 is one channel: grey, and no use as a normal map)
+        if !matches!(t.get("m_TextureFormat").i(), 3 | 4 | 10 | 12) && !(t.get("m_TextureFormat").i() == 26 && !normal) {
+            eprintln!("game look: texture {} (format {}) not read", t.get("m_Name").s(), t.get("m_TextureFormat").i());
             return Ok(None);
         }
         let file = format!("textures/{}.png", Self::key(at));

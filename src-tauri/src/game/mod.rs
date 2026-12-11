@@ -13,7 +13,9 @@ pub fn maps_dir() -> Result<PathBuf> {
     Ok(PathBuf::from(std::env::var("APPDATA").context("APPDATA not set")?).join("Jibbers").join("Maps"))
 }
 
-const GAME_DIR: &str = r"steamapps\common\Jibbers Playtest";
+/// Where Steam installs it, in each library: the released game first, the Playtest it came from after (for anyone who
+/// still has only that).
+const GAME_DIRS: [&str; 2] = ["Jibbers", "Jibbers Playtest"];
 const GAME_EXE: &str = "Jibbers.exe";
 
 fn steam_root() -> Option<PathBuf> {
@@ -44,7 +46,7 @@ fn steam_libraries() -> Vec<PathBuf> {
 /// yours with one of their ids ("uses the id of the built-in map") and loads its own: a map made from one of them
 /// has to go into the game under an id of its own. Read from the start of each file, where its id and name are.
 pub fn builtin_maps() -> Vec<(String, String)> {
-    let Some(dir) = find_game().and_then(|exe| Some(exe.parent()?.join("Jibbers_Data").join("StreamingAssets").join("Maps"))) else { return vec![] };
+    let Some(dir) = builtin_maps_dir() else { return vec![] };
     let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
     let field = |head: &str, key: &str| -> Option<String> {
         let at = head.find(&format!("\"{key}\":"))? + key.len() + 3;
@@ -64,12 +66,19 @@ pub fn builtin_maps() -> Vec<(String, String)> {
         .collect()
 }
 
-pub fn find_game() -> Option<PathBuf> {
-    steam_libraries().into_iter().map(|l| l.join(GAME_DIR).join(GAME_EXE)).find(|p| p.exists())
+/// Where the maps the game comes with are ( Jibbers_Data\StreamingAssets\Maps ), when it's installed.
+pub fn builtin_maps_dir() -> Option<PathBuf> {
+    Some(find_game()?.parent()?.join("Jibbers_Data").join("StreamingAssets").join("Maps"))
 }
 
-/// Steam app id of the installed Jibbers build, read from its `appmanifest_<id>.acf`.
+pub fn find_game() -> Option<PathBuf> {
+    let libs = steam_libraries();
+    GAME_DIRS.iter().flat_map(|d| libs.iter().map(move |l| l.join("steamapps").join("common").join(d).join(GAME_EXE))).find(|p| p.exists())
+}
+
+/// Steam app id of the installed Jibbers build (the one find_game found), read from its `appmanifest_<id>.acf`.
 fn steam_app_id() -> Option<String> {
+    let dir = find_game()?.parent()?.file_name()?.to_string_lossy().to_string();
     for lib in steam_libraries() {
         let Ok(rd) = std::fs::read_dir(lib.join("steamapps")) else { continue };
         for e in rd.flatten() {
@@ -78,7 +87,9 @@ fn steam_app_id() -> Option<String> {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(e.path()) else { continue };
-            if text.lines().any(|l| l.trim().starts_with("\"installdir\"") && l.contains("Jibbers Playtest")) {
+            // ( the whole name: "Jibbers" is the start of "Jibbers Playtest" too )
+            let installdir = |l: &str| l.trim().strip_prefix("\"installdir\"").map(|v| v.trim().trim_matches('"').to_string());
+            if text.lines().filter_map(installdir).any(|v| v.eq_ignore_ascii_case(&dir)) {
                 return Some(name.trim_start_matches("appmanifest_").trim_end_matches(".acf").to_string());
             }
         }
@@ -448,20 +459,22 @@ mod tests {
     fn finds_installed_app_id() {
         // Only meaningful on a machine with Jibbers installed.
         if super::find_game().is_some() {
-            assert_eq!(super::steam_app_id().as_deref(), Some("4397910"));
+            // ( the released game: 4314170; the Playtest was 4397910 )
+            let dir = super::find_game().unwrap().parent().unwrap().file_name().unwrap().to_string_lossy().to_string();
+            assert_eq!(super::steam_app_id().as_deref(), Some(if dir == "Jibbers" { "4314170" } else { "4397910" }));
         }
     }
 }
 
 #[cfg(test)]
 mod builtin_tests {
-    /// The game's own maps read with their ids, where the game's installed: MLNZ Park's the one a map made from it kept.
+    /// The game's own maps read with their ids, where the game's installed ( the released game's: Joyosa Park among them ).
     #[test]
     fn the_games_own_maps_and_their_ids() {
         if super::find_game().is_none() {
             return;
         }
         let maps = super::builtin_maps();
-        assert!(maps.iter().any(|(id, name)| id == "a2d4a3e1-9fdc-4c4c-8511-c3cdeecce638" && name == "MLNZ Park"), "{maps:?}");
+        assert!(maps.iter().any(|(id, name)| id == "joyosa-park" && name == "Joyosa Park"), "{maps:?}");
     }
 }

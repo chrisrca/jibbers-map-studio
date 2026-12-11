@@ -70,10 +70,13 @@ export function Splash( { onClose }: { onClose: () => void } ) {
     if ( dir ) return ( await keepMapChanges() ) && openProject( dir );
     return pickAndImportMap( m.path, m.name );
   };
+  // ( the player's own, then the ones the game comes with )
   const showGameMaps = async () => {
     const maps              = await ipc.listGameMaps().catch( () => [] as MapListing[] );
+    const row               = ( m: MapListing ): MenuItem => ( { label: plainText( m.name ) || m.id, keys: `${( m.bytes / 1e6 ).toFixed( 0 )} MB`, icon: m.builtin ? "mountain" : "game", run: go( () => openGameMap( m ) ) } );
+    const own               = maps.filter( ( m ) => !m.builtin ), builtin = maps.filter( ( m ) => m.builtin );
     const items: MenuItem[] = maps.length
-      ? maps.map( ( m ) => ( { label: plainText( m.name ) || m.id, keys: `${( m.bytes / 1e6 ).toFixed( 0 )} MB`, icon: "game", run: go( () => openGameMap( m ) ) } ) )
+      ? [...own.map( row ), ...( own.length && builtin.length ? [{ label: "", sep: true }] : [] ), ...builtin.map( row )]
       : [{ label: "None found", disabled: true }];
     setGameMenu( { rect: gameBtn.current!.getBoundingClientRect(), items } );
   };

@@ -1,6 +1,7 @@
 // Typed wrappers for the Rust commands in src-tauri/src/commands/.
 import { invoke } from "@tauri-apps/api/core";
-import type { CustomMaterial, Project } from "./types";
+import type { V3 } from "./coords";
+import type { CustomMaterial, PlaceholderParam, Project } from "./types";
 
 export interface AppInfo {
   mapsDir:    string;
@@ -30,6 +31,14 @@ export interface UserAsset {
   // bounding box in metres
   size:        [number, number, number];
   surfaceType: "Generic" | "Snow" | "Jib";
+}
+
+// A feature the game lists that the app's placeholders don't ( gamelook/catalog.rs ), as they have their own.
+export interface GameFeature {
+  id:         string;
+  parameters: PlaceholderParam[];
+  boundsMin:  V3;
+  boundsMax:  V3;
 }
 
 // A light of one of the game's features, in its prefab's frame ( Unity's numbers ).
@@ -176,6 +185,8 @@ export interface MapListing {
   id:       string;
   bytes:    number;
   modified: number;
+  // one the game comes with, not the player's own
+  builtin:  boolean;
 }
 
 /**
@@ -318,6 +329,7 @@ export const ipc = {
    * the game's features' lights, by feature id ( gamelook/mod.rs )
   **/
   gameLights:          () => invoke<Record<string, GameLight[]>>( "game_lights" ),
+  gameCatalog:         () => invoke<GameFeature[]>( "game_catalog" ),
   gameSpins:           () => invoke<Record<string, GameSpin[]>>( "game_spins" ),
   gameMark:            () => invoke<ArrayBuffer>( "game_mark" ),
   gameSky:             () => invoke<import( "../viewport/render/gameSky" ).GameSkyData | null>( "game_sky" ),

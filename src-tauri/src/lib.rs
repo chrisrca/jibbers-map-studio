@@ -20,6 +20,7 @@ pub fn run() {
             commands::game::game_object_look,
             commands::game::builtin_maps,
             commands::game::game_lights,
+            commands::game::game_catalog,
             commands::game::game_spins,
             commands::game::game_mark,
             commands::game::game_sky,

@@ -76,13 +76,21 @@ export class Placing {
     return g;
   }
 
+  /**
+   * The size a feature is put down at: the placeholders' at the editor's default ( they're twice the game's ), the
+   * game's own features at theirs ( as its maps have them ).
+  **/
+  scaleFor( id: string ) {
+    return this.engine.lib.info( id )?.game ? 1 : useEditor.getState().defaultPlaceholderScale;
+  }
+
   placeObject( id: string, hit: THREE.Vector3 ) {
     const st                            = useEditor.getState();
     const info                          = this.engine.lib.info( id );
     const params: ObjectEntry["params"] = {};
     for ( const p of info?.parameters ?? [] ) params[p.name] = paramDefault( p );
     if ( info?.lift ) return st.addObject( this.newLift( id, hit, params ) );
-    const s = st.defaultPlaceholderScale;
+    const s = this.scaleFor( id );
     st.addObject( {
       uid: newUid(),
       id,

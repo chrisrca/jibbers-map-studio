@@ -21,7 +21,7 @@ export { simulateRide } from "./ride";
 
 export const PLACEHOLDER_COLORS: Record<string, number> = {
   blue:          0x3b82f6, red:    0xef4444, green: 0x22c55e, pink:  0xec4899, cyan: 0x06b6d4, orange: 0xf97316,
-  "orange+blue": 0xf59e0b, yellow: 0xeab308, white: 0xf1f5f9, black: 0x334155,
+  "orange+blue": 0xf59e0b, yellow: 0xeab308, white: 0xf1f5f9, black: 0x334155, purple: 0xa855f7,
 };
 
 export const DEFAULT_COLOR = 0x9aa4b2;
@@ -80,6 +80,19 @@ export class ObjectsRenderer {
     let m = this.materials.get( color );
     if ( !m ) this.materials.set( color, ( m = withLamps( new THREE.MeshStandardNodeMaterial( { color, roughness: 0.55, metalness: 0.1 } ) ) ) );
     return m;
+  }
+
+  /**
+   * The objects drawn before their feature was known ( the game's own list read after the map opened ) given its box.
+  **/
+  refitUnknown() {
+    for ( const [uid, m] of this.objects ) {
+      const id = this.drawnAs.get( uid )?.o.id;
+      if ( m.geometry !== unknownGeo || !id ) continue;
+      this.lib.geometry( id ).then( ( g ) => {
+        if ( g && m.geometry === unknownGeo ) { m.geometry = g; this.refreshBoxes(); }
+      } );
+    }
   }
 
   sync( objects: ObjectEntry[], spawns: SpawnEntry[], selection: Selection[] ) {

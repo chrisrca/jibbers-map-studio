@@ -11,6 +11,9 @@ pub(crate) struct LookIndex {
     /// the materials the game swaps in for a colour (its blacks: features/colours.rs), by name
     #[serde(default)]
     pub(crate) materials: HashMap<String, LookMaterial>,
+    /// the features the game lists that placeholders.json doesn't (gamelook/catalog.rs), as it has its own
+    #[serde(default)]
+    pub(crate) catalog: Vec<serde_json::Value>,
 }
 
 /// A light in a feature's prefab (gamelook/mod.rs), Unity's numbers.

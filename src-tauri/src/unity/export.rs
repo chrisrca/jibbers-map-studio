@@ -243,7 +243,7 @@ fn map_object(s: &Scene, m: usize) -> Option<MapObject> {
     }
     let lift = s.component(go, 114, "LiftSetup").map(|l| {
         let lv = &s.obj(l).value;
-        LiftData { end_position: v3(lv.get("endPosition").xyz()), masts: lv.get("mastPositions").list().iter().map(|p| v3(p.xyz())).collect() }
+        LiftData { end_position: v3(lv.get("endPosition").xyz()), masts: lv.get("mastPositions").list().iter().map(|p| v3(p.xyz())).collect(), ..Default::default() }
     });
     Some(MapObject {
         id: v.get("id").str().to_string(),

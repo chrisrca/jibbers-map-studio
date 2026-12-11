@@ -152,8 +152,9 @@ export function ObjectProperties( { o, live }: { o: ObjectEntry; live: Live } ) 
             edit( ( x ) => ( { ...x, params: { ...x.params, [p.name]: v } } ) );
             commit();
           };
-          const label = p.name.replace( /-/g, " " );
-          if ( p.type === "selection" && p.name === "color" )
+          const label = p.name.replace( /[-_]/g, " " );
+          // ( swatches when every option is a colour by name: the full game's "Red", "purple"…; "green50" is listed )
+          if ( p.type === "selection" && p.name === "color" && p.options!.every( ( opt ) => PLACEHOLDER_COLORS[opt.toLowerCase()] !== undefined ) )
             return (
               <Row key={p.name} label={label}>
                 <div className="swatches">
@@ -162,7 +163,7 @@ export function ObjectProperties( { o, live }: { o: ObjectEntry; live: Live } ) 
                       key={opt}
                       title={opt}
                       className={`swatch ${cur?.type === "String" && cur.value === opt ? "on" : ""}`}
-                      style={{ background: `#${( PLACEHOLDER_COLORS[opt] ?? 0x888888 ).toString( 16 ).padStart( 6, "0" )}` }}
+                      style={{ background: `#${( PLACEHOLDER_COLORS[opt.toLowerCase()] ?? 0x888888 ).toString( 16 ).padStart( 6, "0" )}` }}
                       onClick={() => setP( { type: "String", value: opt } )}
                     />
                   ) ) }

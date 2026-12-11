@@ -18,7 +18,22 @@ export class PlaceholderLibrary {
 
   geometry( id: string ): Promise<THREE.BufferGeometry | null> {
     const info = this.info( id );
+    if ( info?.game ) return Promise.resolve( this.box( info ) );
     return info ? this.file( info.file ) : Promise.resolve( null );
+  }
+
+  // the game's features the app has no model of: a box their size ( their look drawn over it ), to pick them by
+  private boxes = new Map<string, THREE.BufferGeometry>();
+  private box( info: PlaceholderInfo ) {
+    let g = this.boxes.get( info.id );
+    if ( !g ) {
+      const lo = info.boundsMin, hi = info.boundsMax;
+      g        = new THREE.BoxGeometry( Math.max( hi[0] - lo[0], 0.01 ), Math.max( hi[1] - lo[1], 0.01 ), Math.max( hi[2] - lo[2], 0.01 ) );
+      g.translate( ( lo[0] + hi[0] ) / 2, ( lo[1] + hi[1] ) / 2, ( lo[2] + hi[2] ) / 2 );
+      g.computeBoundingBox();
+      this.boxes.set( info.id, g );
+    }
+    return g;
   }
 
   /**

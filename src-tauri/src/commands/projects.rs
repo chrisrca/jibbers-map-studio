@@ -177,6 +177,8 @@ pub async fn generate_project(dir: String, name: String, id: String, options: cr
                 remix_authors: String::new(),
                 remix_ids: String::new(),
                 scale: 1.0,
+                thumbnail: String::new(),
+                material_library: None,
             },
             chunks: chunks
                 .iter()
@@ -192,6 +194,7 @@ pub async fn generate_project(dir: String, name: String, id: String, options: cr
                     tree_prototypes: vec![],
                     repeats: 1,
                     repeat_offset: [0.0; 3],
+                    snow_mask_2_groomer_passes: None,
                 })
                 .collect(),
             objects: vec![],

@@ -159,7 +159,7 @@ pub fn piece_for(app_root: &Path, placeholders_json: &Path, id: &str, params: &H
         return lift_piece(&out, id);
     }
     let ids: HashMap<String, String> = serde_json::from_slice(&std::fs::read(out.join(IDS)).unwrap_or_default()).unwrap_or_default();
-    let Some(rel) = ids.get(id).map(PathBuf::from) else { return Ok(None) };
+    let Some(rel) = ids.get(id).map(PathBuf::from) else { return look_only_piece(&out, id, params) };
     let index: LookIndex = serde_json::from_slice(&std::fs::read(look_dir()?.join("index.json"))?)?;
     let Some(look) = index.features.get(id) else { return Ok(None) };
     let defaults = default_options(placeholders_json)?;
@@ -180,6 +180,9 @@ pub fn piece_for(app_root: &Path, placeholders_json: &Path, id: &str, params: &H
     let colour = colour.unwrap();
     let label = [Some(name.clone()), option, Some(readable(colour))].into_iter().flatten().collect::<Vec<_>>().join(" ");
     let file = out.join(".painted").join(format!("{label}.jbrasset"));
+    // (one painted at a time: the same one is asked for by every object wearing it at once)
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     if !file.exists() {
         let (mut piece, meshes, textures) = build(app_root, &rel, id, look, &index.materials, &vs[k], Some(colour))?;
         piece.lights = piece_lights(index.lights.get(id).map_or(&[][..], Vec::as_slice), &vs[k]);
@@ -205,6 +208,46 @@ fn lift_piece(out: &Path, id: &str) -> Result<Option<PathBuf>> {
     let piece = CustomObject { parts, ..CustomObject::default() };
     let tmp = file.with_extension("partial");
     library::save_entry(&tmp, id, piece, meshes, textures)?;
+    std::fs::rename(&tmp, &file)?;
+    Ok(Some(file))
+}
+
+/// A feature the app has no piece of (the full game's sunbeds, nets, kicker_20m…): the game's look alone, each setting
+/// that picks a child drawn as set (or as the game sets it), kept in `<Game features>\.only`; None when the game's
+/// look has nothing for it. (Nothing to ride on: the game has its colliders.)
+fn look_only_piece(out: &Path, id: &str, params: &HashMap<String, String>) -> Result<Option<PathBuf>> {
+    let look = look_dir()?;
+    let index: LookIndex = serde_json::from_slice(&std::fs::read(look.join("index.json"))?)?;
+    let Some(all) = index.features.get(id) else { return Ok(None) };
+    let info = index.catalog.iter().find(|c| c["id"] == id);
+    // each setting as set, or the game's default
+    let chosen = |name: &str| -> Option<String> {
+        params.get(name).cloned().or_else(|| {
+            info.and_then(|i| i["parameters"].as_array())
+                .and_then(|ps| ps.iter().find(|p| p["name"] == name))
+                .and_then(|p| p["default"].as_str().map(str::to_string))
+        })
+    };
+    let rs: Vec<(usize, &LookRenderer)> = all.iter().enumerate().filter(|(_, r)| r.variant.as_ref().is_none_or(|v| chosen(&v.param).as_deref() == Some(v.option.as_str()))).collect();
+    if rs.is_empty() {
+        return Ok(None);
+    }
+    // (named by the options drawn)
+    let mut picked: Vec<String> = rs.iter().filter_map(|(_, r)| r.variant.as_ref().map(|v| option_label(&v.option))).collect();
+    picked.dedup();
+    let label = std::iter::once(id.to_string()).chain(picked).collect::<Vec<_>>().join(" ");
+    let file = out.join(".only").join(format!("{label}.jbrasset"));
+    // (one built at a time: the asset list's pictures and the map's objects ask for the same ones at once)
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if file.exists() {
+        return Ok(Some(file));
+    }
+    let (parts, meshes, textures) = dressed(&look, id, &rs, &index.materials, None)?;
+    let v = rs.iter().find_map(|(_, r)| r.variant.as_ref().map(|v| (v.param.clone(), v.option.clone())));
+    let piece = CustomObject { parts, lights: piece_lights(index.lights.get(id).map_or(&[][..], Vec::as_slice), &v), ..CustomObject::default() };
+    let tmp = file.with_extension("partial");
+    library::save_entry(&tmp, &label, piece, meshes, textures)?;
     std::fs::rename(&tmp, &file)?;
     Ok(Some(file))
 }

@@ -37,6 +37,7 @@ pub fn import_map(map: &MapData, editor: serde_json::Value, dir: &Path) -> Resul
                 tree_prototypes: c.tree_prototypes.clone(),
                 repeats: c.repeats,
                 repeat_offset: a3(c.repeat_offset),
+                snow_mask_2_groomer_passes: c.snow_mask_2_groomer_passes,
             })
         })
         .collect::<Result<_>>()?;
@@ -91,6 +92,8 @@ pub fn import_map(map: &MapData, editor: serde_json::Value, dir: &Path) -> Resul
             remix_authors: map.remix_authors.clone(),
             remix_ids: map.remix_ids.clone(),
             scale: map.scale,
+            thumbnail: map.thumbnail.clone(),
+            material_library: map.material_library.clone(),
         },
         chunks,
         objects,
