@@ -12,7 +12,7 @@ using Iced.Intel;
 using LibCpp2IL;
 using LibCpp2IL.Metadata;
 
-const string G = @"C:\Program Files (x86)\Steam\steamapps\common\Jibbers Playtest";
+const string G = @"C:\Program Files (x86)\Steam\steamapps\common\Jibbers";
 var typeFilter = args.Length > 0 ? args[0] : "MjHeightFieldShape";
 var methodFilter = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : "";
 var showFields = args.Contains("--fields");

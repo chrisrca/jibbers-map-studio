@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-const MAPS: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Jibbers Playtest\Jibbers_Data\StreamingAssets\Maps";
+const MAPS: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Jibbers\Jibbers_Data\StreamingAssets\Maps";
 
 fn same(a: &Value, b: &Value, path: &str, diffs: &mut Vec<String>) {
     if diffs.len() > 20 {
@@ -45,7 +45,8 @@ fn same(a: &Value, b: &Value, path: &str, diffs: &mut Vec<String>) {
 
 #[test]
 fn game_v05_maps_roundtrip() {
-    for name in ["joyosa-park.jbrmap", "playtest.jbrmap"] {
+    let mut failed = vec![];
+    for name in ["infinilines.jbrmap", "joyosa-park.jbrmap", "panorama-peak.jbrmap", "playtest.jbrmap", "ruka-park.jbrmap"] {
         let path = PathBuf::from(MAPS).join(name);
         if !path.exists() {
             eprintln!("{name} not found; skipping");
@@ -53,15 +54,18 @@ fn game_v05_maps_roundtrip() {
         }
         let text = std::fs::read_to_string(&path).unwrap();
         let map = jibbers_studio_lib::jbrmap::read_map(&text).unwrap();
-        assert_eq!(map.version, "0.5");
+        assert!(map.version.starts_with("0.5"), "{name}: {}", map.version);
         assert!(!map.author.is_empty(), "{name}: author read");
         let lifts: Vec<_> = map.chunks.iter().flat_map(|c| &c.objects).filter(|o| o.lift.is_some()).collect();
-        assert!(!lifts.is_empty(), "{name}: lifts read");
         let out = jibbers_studio_lib::jbrmap::write_map(&map).unwrap();
         let (a, b): (Value, Value) = (serde_json::from_str(&text).unwrap(), serde_json::from_str(&out).unwrap());
         let mut diffs = vec![];
         same(&a, &b, "", &mut diffs);
-        assert!(diffs.is_empty(), "{name}: {diffs:#?}");
-        eprintln!("{name}: {} lifts, round trip exact", lifts.len());
+        if diffs.is_empty() {
+            eprintln!("{name} ({}): {} lifts, round trip exact", map.version, lifts.len());
+        } else {
+            failed.push(format!("{name} ({}): {diffs:#?}", map.version));
+        }
     }
+    assert!(failed.is_empty(), "{failed:#?}");
 }

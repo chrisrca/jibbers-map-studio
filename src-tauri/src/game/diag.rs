@@ -32,7 +32,7 @@ pub fn report(studio_hwnd: Option<HWND>, frontend: &str) -> String {
 
     section(&mut r, "Game install");
     let exe = super::find_game();
-    let _ = writeln!(r, "Jibbers.exe: {}", exe.as_ref().map_or("NOT FOUND (looked in Steam libraries under steamapps\\common\\Jibbers Playtest)".into(), |p| p.display().to_string()));
+    let _ = writeln!(r, "Jibbers.exe: {}", exe.as_ref().map_or("NOT FOUND (looked in Steam libraries under steamapps\\common\\Jibbers and Jibbers Playtest)".into(), |p| p.display().to_string()));
 
     section(&mut r, "Studio ↔ game files (%APPDATA%\\Jibbers)");
     if let Ok(maps) = super::maps_dir() {

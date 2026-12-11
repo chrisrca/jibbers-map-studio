@@ -79,6 +79,12 @@ pub struct MapSettings {
     /// The whole map scaled by this in game (0.1 to 3).
     #[serde(default = "unit")]
     pub scale: f32,
+    /// The picture the game's map list shows ( a JPEG, base64 ), as it came; empty: none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub thumbnail: String,
+    /// 0.5.1: the custom objects' shared materials, as they came.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material_library: Option<serde_json::Value>,
 }
 
 fn first_version() -> String {
@@ -109,6 +115,9 @@ pub struct ChunkEntry {
     pub repeats: i32,
     #[serde(default)]
     pub repeat_offset: [f32; 3],
+    /// 0.5.1: snow-mask-2 holds the groomers' passes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snow_mask_2_groomer_passes: Option<bool>,
 }
 
 fn one() -> i32 {
@@ -297,7 +306,7 @@ mod tests {
 
     #[test]
     fn a_v05_map_keeps_its_author_scale_and_lifts() {
-        let src = PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Jibbers Playtest\Jibbers_Data\StreamingAssets\Maps\joyosa-park.jbrmap");
+        let src = PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Jibbers\Jibbers_Data\StreamingAssets\Maps\joyosa-park.jbrmap");
         if !src.exists() {
             return;
         }
@@ -307,12 +316,38 @@ mod tests {
         let orig = crate::jbrmap::load(&src).unwrap();
         assert_eq!(p.objects.iter().filter(|o| o.lift.is_some()).count(), 2);
         let back = to_map(&dir, &p).unwrap();
-        assert_eq!((back.version.as_str(), &back.mod_version, &back.author, back.scale), ("0.5", &orig.mod_version, &orig.author, orig.scale));
+        assert_eq!((back.version.as_str(), &back.mod_version, &back.author, back.scale), (crate::jbrmap::FORMAT_VERSION, &orig.mod_version, &orig.author, orig.scale));
         let lifts = |m: &MapData| m.chunks.iter().flat_map(|c| &c.objects).filter_map(|o| o.lift.clone()).collect::<Vec<_>>();
         assert_eq!(lifts(&back), lifts(&orig));
         // an id the game won't take is made from the name
         p.map.id = "Joyosa Park!".into();
         assert_eq!(to_map(&dir, &p).unwrap().id, "joyosa-park");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The released game's 0.5.1 map ( Panorama Peak ) made a project and written back: its thumbnail, groomer passes,
+    /// lifts' station and mast scales and mast variants, and material library as they came, through project.json.
+    #[test]
+    fn a_v051_map_keeps_what_051_added() {
+        let src = PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Jibbers\Jibbers_Data\StreamingAssets\Maps\panorama-peak.jbrmap");
+        if !src.exists() {
+            return;
+        }
+        let dir = std::env::temp_dir().join("jibbers_studio_v051_test.jbrproj");
+        let _ = std::fs::remove_dir_all(&dir);
+        import_jbrmap(&src, &dir).unwrap();
+        // ( as the studio opens and saves it: through project.json )
+        let p = load(&dir).unwrap();
+        let orig = crate::jbrmap::load(&src).unwrap();
+        let back = to_map(&dir, &p).unwrap();
+        assert_eq!(back.version, "0.5.1");
+        assert!(!orig.thumbnail.is_empty());
+        assert_eq!(back.thumbnail, orig.thumbnail);
+        assert_eq!(back.material_library, orig.material_library);
+        assert_eq!(back.chunks.iter().map(|c| c.snow_mask_2_groomer_passes).collect::<Vec<_>>(), orig.chunks.iter().map(|c| c.snow_mask_2_groomer_passes).collect::<Vec<_>>());
+        let lifts = |m: &MapData| m.chunks.iter().flat_map(|c| &c.objects).filter_map(|o| o.lift.clone()).collect::<Vec<_>>();
+        assert!(lifts(&orig).iter().any(|l| l.mast_variants.as_ref().is_some_and(|v| v.iter().any(|x| !x.is_empty()))));
+        assert_eq!(lifts(&back), lifts(&orig));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -213,6 +213,18 @@ export function liftPreview( id: string ) {
 }
 
 /**
+ * A feature the game lists that the app has no model of, as the game draws it ( none without the game ).
+**/
+export function gameFeaturePreview( id: string ) {
+  return cached( `game:${id}`, () =>
+    counted( async () => {
+      const file = await ipc.gameObjectLook( id, {} );
+      return file ? fewAtATime( () => drawFile( file, null ) ) : null;
+    } ),
+  );
+}
+
+/**
  * A material the open map uses ( its textures are already in the viewport's cache ).
 **/
 export function mapMaterialPreview( m: CustomMaterial ) {

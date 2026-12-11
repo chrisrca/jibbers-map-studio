@@ -284,6 +284,8 @@ export interface PlaceholderInfo {
   triangles:         number;
   // a lift: its pieces ( the base station is `file` )
   lift?:             LiftInfo;
+  // one the game lists that the app has no model of ( no `file` ): drawn in the game's look, put down at full size
+  game?:             boolean;
 }
 
 // A point a lift's cable runs through, in its piece's space ( Unity axes ).

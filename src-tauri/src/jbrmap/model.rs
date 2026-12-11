@@ -5,7 +5,9 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-pub const FORMAT_VERSION: &str = "0.5";
+/// The released game's ( Jibbers.MapTools.Utility ): 0.5.1 added the lifts' scales and mast variants, a chunk's groomer
+/// passes and the material library. Older maps load as they are.
+pub const FORMAT_VERSION: &str = "0.5.1";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Vec2 {
@@ -62,10 +64,14 @@ pub struct MapData {
     /// Written only when >= 0 (C# `dayTimeHours`, default -1 = use raw `day_time`).
     pub day_time_hours: f32,
     pub sun_angle: f32,
+    /// The picture the game's map list shows ( a JPEG, base64 ); empty: none.
+    pub thumbnail: String,
     pub chunks: Vec<Chunk>,
     pub spawn_points: Vec<SpawnPoint>,
     pub mesh_library: IndexMap<String, MeshData>,
     pub texture_library: IndexMap<String, TextureData>,
+    /// 0.5.1: the custom objects' shared materials ( `CustomMapObjectMaterialData` by key ), kept as they came.
+    pub material_library: Option<serde_json::Value>,
 }
 
 impl Default for MapData {
@@ -85,10 +91,12 @@ impl Default for MapData {
             day_time: 0.0,
             day_time_hours: -1.0,
             sun_angle: 0.0,
+            thumbnail: String::new(),
             chunks: vec![],
             spawn_points: vec![],
             mesh_library: IndexMap::new(),
             texture_library: IndexMap::new(),
+            material_library: None,
         }
     }
 }
@@ -104,6 +112,8 @@ pub struct Chunk {
     pub snow_mask: Option<TextureData>,
     pub snow_mask_4channel: bool,
     pub snow_mask_2: Option<TextureData>,
+    /// 0.5.1: snow-mask-2 holds the groomers' passes ( the corduroy ).
+    pub snow_mask_2_groomer_passes: Option<bool>,
     pub objects: Vec<MapObject>,
     pub custom_objects: Vec<CustomObject>,
     pub tree_prototypes: Vec<TreePrototype>,
@@ -121,6 +131,7 @@ impl Default for Chunk {
             snow_mask: None,
             snow_mask_4channel: false,
             snow_mask_2: None,
+            snow_mask_2_groomer_passes: None,
             objects: vec![],
             custom_objects: vec![],
             tree_prototypes: vec![],
@@ -185,6 +196,16 @@ pub struct MapObject {
 pub struct LiftData {
     pub end_position: Vec3,
     pub masts: Vec<Vec3>,
+    /// 0.5.1: the stations' sizes ( 1: as made ).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_scale: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_scale: Option<f32>,
+    /// 0.5.1: each mast's size, and which of its prefab's masts it is ( "": the plain one ), one a mast.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mast_scales: Option<Vec<f32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mast_variants: Option<Vec<String>>,
 }
 
 /// Map ids the game takes (`MapData.IsValidId`): letters, digits, '-' and '_', at most 36.

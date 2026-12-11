@@ -91,6 +91,9 @@ pub(crate) fn map_to(m: &MapData) -> Value {
     w.b("allow-background-mountains", m.allow_background_mountains);
     w.b("override-time", m.override_time);
     w.f("day-time", m.day_time);
+    if !m.thumbnail.is_empty() {
+        w.s("thumbnail", &m.thumbnail);
+    }
     if m.day_time_hours >= 0.0 {
         w.f("day-time-hours", m.day_time_hours);
     }
@@ -110,6 +113,11 @@ pub(crate) fn map_to(m: &MapData) -> Value {
         tl.insert(k.clone(), v);
     }
     w.raw("texture-library", Value::Object(tl));
+    if let Some(lib) = &m.material_library {
+        w.raw("material-library", lib.clone());
+    } else if m.version == FORMAT_VERSION {
+        w.raw("material-library", Value::Object(Map::new()));
+    }
     w.done()
 }
 
@@ -121,6 +129,9 @@ pub(crate) fn chunk_to(c: &Chunk, terrain: Option<String>) -> Value {
     w.raw("snow-mask", c.snow_mask.as_ref().map_or(Value::Object(Map::new()), texture_to));
     w.b("snow-mask-4channel", c.snow_mask_4channel);
     w.raw("snow-mask-2", c.snow_mask_2.as_ref().map_or(Value::Object(Map::new()), texture_to));
+    if let Some(g) = c.snow_mask_2_groomer_passes {
+        w.b("snow-mask-2-groomer-passes", g);
+    }
     w.arr("objects", &c.objects, object_to);
     w.arr("custom-objects", &c.custom_objects, custom_to);
     w.arr("tree-prototypes", &c.tree_prototypes, tree_to);
@@ -162,6 +173,28 @@ pub(crate) fn object_to(o: &MapObject) -> Value {
             masts.v3(&format!("value-{i}"), *v);
         }
         lw.raw("masts", masts.done());
+        if let Some(s) = l.base_scale {
+            lw.f("base-scale", s);
+        }
+        if let Some(s) = l.top_scale {
+            lw.f("top-scale", s);
+        }
+        // ( one a mast, as the game reads them: masts added since are as made, masts taken away drop theirs )
+        let per_mast = |v: &[Value], pad: Value| -> Value {
+            let mut o = W::default();
+            for i in 0..l.masts.len() {
+                o.raw(&format!("value-{i}"), v.get(i).cloned().unwrap_or_else(|| pad.clone()));
+            }
+            o.done()
+        };
+        if let Some(s) = &l.mast_scales {
+            lw.i("mast-scales-count", l.masts.len() as i64);
+            lw.raw("mast-scales", per_mast(&s.iter().map(|x| num(*x)).collect::<Vec<_>>(), num(1.0)));
+        }
+        if let Some(s) = &l.mast_variants {
+            lw.i("mast-variants-count", l.masts.len() as i64);
+            lw.raw("mast-variants", per_mast(&s.iter().map(|x| Value::String(x.clone())).collect::<Vec<_>>(), Value::String(String::new())));
+        }
         w.raw("lift", lw.done());
     }
     w.done()

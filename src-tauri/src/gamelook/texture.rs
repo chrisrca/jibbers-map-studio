@@ -56,7 +56,7 @@ pub(crate) fn half(h: u16) -> f32 {
 }
 
 /// A texture's most detailed level as RGBA, the right way up (Unity stores rows bottom first). The game's: DXT1,
-/// DXT5, RGBA32, RGB24 (others: None).
+/// DXT5, BC4, RGBA32, RGB24 (others: None).
 pub fn decode_texture(g: &Game, t: &V) -> Result<Option<RgbaImage>> {
     let (w, h) = (t.get("m_Width").i() as u32, t.get("m_Height").i() as u32);
     let format = t.get("m_TextureFormat").i();
@@ -89,6 +89,22 @@ pub fn decode_texture(g: &Game, t: &V) -> Result<Option<RgbaImage>> {
                         let (x, y) = (bx * 4 + k as u32 % 4, by * 4 + k as u32 / 4);
                         if x < w && y < h {
                             img.put_pixel(x, y, image::Rgba(*p));
+                        }
+                    }
+                }
+            }
+        }
+        // BC4: one channel ( the released game's masks ), read as grey as Unity samples it ( in red )
+        26 => {
+            let (bw, bh) = (w.div_ceil(4), h.div_ceil(4));
+            for by in 0..bh {
+                for bx in 0..bw {
+                    let o = ((by * bw + bx) * 8) as usize;
+                    let b = data.get(o..o + 8).context("texture data too short")?;
+                    for (k, v) in bc_channel(b).iter().enumerate() {
+                        let (x, y) = (bx * 4 + k as u32 % 4, by * 4 + k as u32 / 4);
+                        if x < w && y < h {
+                            img.put_pixel(x, y, image::Rgba([*v, *v, *v, 255]));
                         }
                     }
                 }
@@ -134,30 +150,35 @@ pub(crate) fn bc_block(c: &[u8], alpha: Option<&[u8]>, bc1: bool) -> [[u8; 4]; 1
         *o = pal[((bits >> (2 * k)) & 3) as usize];
     }
     if let Some(al) = alpha {
-        let (a0, a1) = (al[0] as i32, al[1] as i32);
-        let mut ap = [0i32; 8];
-        ap[0] = a0;
-        ap[1] = a1;
-        if a0 > a1 {
-            for i in 1..7i32 {
-                ap[i as usize + 1] = ((7 - i) * a0 + i * a1) / 7;
-            }
-        } else {
-            for i in 1..5i32 {
-                ap[i as usize + 1] = ((5 - i) * a0 + i * a1) / 5;
-            }
-            ap[6] = 0;
-            ap[7] = 255;
-        }
-        let mut idx: u64 = 0;
-        for (i, &x) in al[2..8].iter().enumerate() {
-            idx |= (x as u64) << (8 * i);
-        }
-        for (k, o) in out.iter_mut().enumerate() {
-            o[3] = ap[((idx >> (3 * k)) & 7) as usize] as u8;
+        for (o, a) in out.iter_mut().zip(bc_channel(al)) {
+            o[3] = a;
         }
     }
     out
+}
+
+/// One 8-byte block of a single channel, 4x4 values: BC3's alpha, and the whole of a BC4 block.
+pub(crate) fn bc_channel(al: &[u8]) -> [u8; 16] {
+    let (a0, a1) = (al[0] as i32, al[1] as i32);
+    let mut ap = [0i32; 8];
+    ap[0] = a0;
+    ap[1] = a1;
+    if a0 > a1 {
+        for i in 1..7i32 {
+            ap[i as usize + 1] = ((7 - i) * a0 + i * a1) / 7;
+        }
+    } else {
+        for i in 1..5i32 {
+            ap[i as usize + 1] = ((5 - i) * a0 + i * a1) / 5;
+        }
+        ap[6] = 0;
+        ap[7] = 255;
+    }
+    let mut idx: u64 = 0;
+    for (i, &x) in al[2..8].iter().enumerate() {
+        idx |= (x as u64) << (8 * i);
+    }
+    std::array::from_fn(|k| ap[((idx >> (3 * k)) & 7) as usize] as u8)
 }
 
 /// A normal map as plain RGB (x, y, z). Most of the game's are stored the way Unity compresses normal maps: x in

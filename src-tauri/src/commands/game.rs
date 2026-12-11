@@ -29,6 +29,21 @@ pub async fn game_lights() -> CmdResult<serde_json::Value> {
     .map_err(err)
 }
 
+/// The features the game lists that the app's placeholders don't (gamelook/catalog.rs: the full game's sunbeds,
+/// nets, kicker_20m…), as placeholders.json has its own; none without the game.
+#[tauri::command]
+pub async fn game_catalog(app: tauri::AppHandle) -> CmdResult<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<serde_json::Value> {
+        game_look_read(&app);
+        let index = crate::gamelook::features::look_dir()?.join("index.json");
+        let v: serde_json::Value = std::fs::read(&index).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        Ok(v.get("catalog").cloned().unwrap_or_else(|| serde_json::json!([])))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
+}
+
 /// The game's mark (its icon, from the player's Jibbers.exe) as a PNG; empty without the game.
 #[tauri::command]
 pub async fn game_mark() -> CmdResult<Response> {
@@ -181,6 +196,8 @@ pub struct MapListing {
     id: String,
     bytes: u64,
     modified: u64,
+    /// one the game comes with ( Jibbers_Data/StreamingAssets/Maps ), not the player's own
+    builtin: bool,
 }
 
 /// A top-level string field from the start of a map's JSON, however it's spaced (maps written by other tools have
@@ -209,13 +226,24 @@ pub fn head_field(head: &str, k: &str) -> String {
     out
 }
 
-/// Lists maps in the game's folder; only reads each file's first few KB for the name.
+/// Lists the game's maps: the player's own ( %APPDATA%\Jibbers\Maps, newest first ), then the ones the game comes
+/// with ( by name ). Only reads each file's first few KB for the name.
 #[tauri::command]
 pub fn list_game_maps() -> CmdResult<Vec<MapListing>> {
+    let mut out = maps_in(&game::maps_dir().map_err(err)?, false);
+    out.sort_by_key(|m| std::cmp::Reverse(m.modified));
+    if let Some(dir) = game::builtin_maps_dir() {
+        let mut own = maps_in(&dir, true);
+        own.sort_by_key(|m| m.name.to_lowercase());
+        out.extend(own);
+    }
+    Ok(out)
+}
+
+fn maps_in(dir: &std::path::Path, builtin: bool) -> Vec<MapListing> {
     use std::io::Read;
-    let dir = game::maps_dir().map_err(err)?;
     let mut out = vec![];
-    let Ok(rd) = std::fs::read_dir(&dir) else { return Ok(out) };
+    let Ok(rd) = std::fs::read_dir(dir) else { return out };
     for e in rd.flatten() {
         let p = e.path();
         if p.extension().and_then(|s| s.to_str()) != Some("jbrmap") {
@@ -235,10 +263,10 @@ pub fn list_game_maps() -> CmdResult<Vec<MapListing>> {
                 .and_then(|m| m.modified().ok())
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map_or(0, |d| d.as_secs()),
+            builtin,
         });
     }
-    out.sort_by_key(|m| std::cmp::Reverse(m.modified));
-    Ok(out)
+    out
 }
 
 #[cfg(test)]

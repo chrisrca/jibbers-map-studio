@@ -78,6 +78,8 @@ pub(crate) fn map_from(r: R) -> Result<MapData> {
         day_time: r.f("day-time", 0.0),
         day_time_hours: r.f("day-time-hours", -1.0),
         sun_angle: r.f("sun-angle", 0.0),
+        thumbnail: r.s("thumbnail"),
+        material_library: r.get("material-library").cloned(),
         ..Default::default()
     };
     m.chunks = r.arr("chunks").into_iter().map(chunk_from).collect::<Result<_>>()?;
@@ -118,6 +120,7 @@ pub(crate) fn chunk_from(r: R) -> Result<Chunk> {
         snow_mask: tex("snow-mask")?,
         snow_mask_4channel: r.b("snow-mask-4channel", false),
         snow_mask_2: tex("snow-mask-2")?,
+        snow_mask_2_groomer_passes: r.get("snow-mask-2-groomer-passes").and_then(Value::as_bool),
         objects: r.arr("objects").into_iter().map(object_from).collect(),
         custom_objects: r.arr("custom-objects").into_iter().map(custom_from).collect(),
         tree_prototypes: r.arr("tree-prototypes").into_iter().map(tree_from).collect::<Result<_>>()?,
@@ -160,9 +163,20 @@ pub(crate) fn object_from(r: R) -> MapObject {
                 let l = r.block("lift");
                 let n = l.i("masts-count", 0).max(0) as usize;
                 let m = l.block("masts");
+                let scale = |k: &str| l.get(k).and_then(Value::as_f64).map(|v| v as f32);
+                // ( a list as the game writes one: "<k>-count", then "<k>": {"value-0": …} )
+                let list = |k: &str| -> Option<Vec<&Value>> {
+                    let Some(Value::Object(o)) = l.get(k) else { return None };
+                    let n = l.i(&format!("{k}-count"), o.len() as i32).max(0) as usize;
+                    Some((0..n).map(|i| o.get(&format!("value-{i}")).unwrap_or(&Value::Null)).collect())
+                };
                 Some(LiftData {
                     end_position: l.v3("end-position", Vec3 { x: 0.0, y: 0.0, z: 50.0 }),
                     masts: (0..n).map(|i| m.v3(&format!("value-{i}"), Vec3::ZERO)).collect(),
+                    base_scale: scale("base-scale"),
+                    top_scale: scale("top-scale"),
+                    mast_scales: list("mast-scales").map(|v| v.iter().map(|x| x.as_f64().unwrap_or(1.0) as f32).collect()),
+                    mast_variants: list("mast-variants").map(|v| v.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()),
                 })
             }
             _ => None,

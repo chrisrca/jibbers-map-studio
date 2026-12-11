@@ -20,6 +20,9 @@
 //!
 //! The materials the game swaps in for a colour (its blacks: features/colours.rs) in `materials`: {name: material}.
 //!
+//! The features the game lists that placeholders.json doesn't (gamelook/catalog.rs) in `catalog`: [{"id",
+//! "parameters", "boundsMin", "boundsMax"}], as placeholders.json has its own (their size their look's).
+//!
 //! A feature's lights (a floodlight's lamps, a snow cannon's) beside it in `lights`: {id: [light…]}, a light being
 //! {"type" (Unity's: 0 spot, 1 directional, 2 point), "color", "intensity", "range", "spotAngle", "innerSpotAngle",
 //! "matrix" (in the prefab's frame, as a renderer's), "variant"}.
@@ -29,6 +32,7 @@
 //! a prefab of its own).
 //! Read again when the game's file changes (an update), or when what's read here does (VERSION).
 
+pub mod catalog;
 pub mod dxbc;
 pub mod features;
 pub mod icon;
@@ -53,9 +57,9 @@ use serde_json::{json, Value};
 use unityfile::{At, Game, V};
 
 /// Bump when what's read changes: the look is read again.
-pub const VERSION: u32 = 13;
+pub const VERSION: u32 = 14;
 const MAX_TEX: u32 = 1024;
-const GAME_FILES: [&str; 2] = ["resources.assets", "globalgamemanagers.assets"];
+const GAME_FILES: [&str; 3] = ["resources.assets", "globalgamemanagers.assets", catalog::RESOURCE_FILE];
 
 const GAME_OBJECT: i32 = 1;
 const TRANSFORM: i32 = 4;
@@ -126,6 +130,29 @@ struct Placeholder {
     parameters: Vec<Value>,
 }
 
+/// What a feature's renderers take up (in the prefab's frame, Unity space), from the meshes written to `out`.
+fn bounds(out: &Path, renderers: &[Value]) -> Option<([f32; 3], [f32; 3])> {
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for r in renderers {
+        let (Some(file), Some(n), Some(m)) = (r["mesh"].as_str(), r["vertexCount"].as_u64(), r["matrix"].as_array()) else { continue };
+        let m: Vec<f32> = m.iter().filter_map(|v| v.as_f64().map(|v| v as f32)).collect();
+        let Ok(b) = std::fs::read(out.join(file)) else { continue };
+        if m.len() != 16 || b.len() < n as usize * 12 {
+            continue;
+        }
+        for v in b[..n as usize * 12].chunks_exact(12) {
+            let p: Vec<f32> = v.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+            for k in 0..3 {
+                // (column-major)
+                let w = m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k];
+                lo[k] = lo[k].min(w);
+                hi[k] = hi[k].max(w);
+            }
+        }
+    }
+    (lo[0] <= hi[0]).then(|| (lo.map(|v| (v * 1e4).round() / 1e4), hi.map(|v| (v * 1e4).round() / 1e4)))
+}
+
 /// Lower case letters and digits only (names compared loosely).
 fn loose(s: &str) -> String {
     s.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect()
@@ -136,14 +163,19 @@ fn read_look(data: &Path, out: &Path, placeholders_json: &Path, stamp: &str) -> 
     if !g.layouts_match() {
         eprintln!("game look: the game's Unity is {}, the app's layouts are for another: reading anyway", g.files[0].unity_version);
     }
-    let infos: Vec<Placeholder> = serde_json::from_slice(&std::fs::read(placeholders_json)?)?;
+    let mut infos: Vec<Placeholder> = serde_json::from_slice(&std::fs::read(placeholders_json)?)?;
+    // the features the game lists that the app's placeholders don't (the full game's sunbeds, nets, kicker_20m…)
+    let listed = catalog::read(&g);
+    let known: HashSet<String> = infos.iter().map(|i| i.id.clone()).collect();
+    let new: Vec<&catalog::Feature> = listed.iter().filter(|f| !known.contains(&f.id)).collect();
+    infos.extend(new.iter().map(|f| Placeholder { id: f.id.clone(), parameters: f.parameters.clone() }));
     let mut ids: HashSet<&str> = infos.iter().map(|i| i.id.as_str()).collect();
     ids.extend(LIFT_CARRIERS.iter().map(|(_, c)| *c));
     std::fs::create_dir_all(out.join("meshes"))?;
     std::fs::create_dir_all(out.join("textures"))?;
 
-    // each feature's prefab: the GameObject of that name with no parent
-    let mut roots: HashMap<String, At> = HashMap::new();
+    // each feature's prefab: the one the game loads, or the GameObject of that name with no parent
+    let mut roots: HashMap<String, At> = new.iter().map(|f| (f.id.clone(), f.at)).collect();
     for o in &g.files[0].objects {
         if o.class != GAME_OBJECT {
             continue;
@@ -235,7 +267,17 @@ fn read_look(data: &Path, out: &Path, placeholders_json: &Path, stamp: &str) -> 
         Ok(())
     })?;
     let n = features.len();
-    let index = json!({ "version": VERSION, "source": stamp, "features": features, "lights": lights, "materials": materials });
+    // the new features as placeholders.json has its own (their size the look's)
+    let catalog: Vec<Value> = new
+        .iter()
+        .map(|f| {
+            let b = features.get(&f.id).and_then(Value::as_array).and_then(|rs| bounds(out, rs));
+            // (the placeholders' frame is the app's: Unity's with Z turned about)
+            let (lo, hi) = b.map(|(lo, hi)| ([lo[0], lo[1], -hi[2]], [hi[0], hi[1], -lo[2]])).unwrap_or(([-0.5; 3], [0.5; 3]));
+            json!({ "id": f.id, "parameters": f.parameters, "boundsMin": lo, "boundsMax": hi })
+        })
+        .collect();
+    let index = json!({ "version": VERSION, "source": stamp, "features": features, "lights": lights, "materials": materials, "catalog": catalog });
     std::fs::write(out.join("index.json"), serde_json::to_vec_pretty(&index)?)?;
     Ok(n)
 }

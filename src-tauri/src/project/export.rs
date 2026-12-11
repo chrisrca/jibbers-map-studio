@@ -139,6 +139,8 @@ pub fn to_map(dir: &Path, p: &Project) -> Result<MapData> {
                 tree_prototypes: e.tree_prototypes.clone(),
                 repeats: e.repeats,
                 repeat_offset: v3(e.repeat_offset),
+                // ( written as the game writes it: false unless the map came with its groomers' passes )
+                snow_mask_2_groomer_passes: Some(e.snow_mask_2_groomer_passes.unwrap_or(false)),
                 ..Default::default()
             };
             c.set_heights(&heights);
@@ -221,6 +223,7 @@ pub fn to_map(dir: &Path, p: &Project) -> Result<MapData> {
         day_time: p.map.day_time,
         day_time_hours: p.map.day_time_hours,
         sun_angle: p.map.sun_angle,
+        thumbnail: p.map.thumbnail.clone(),
         chunks,
         spawn_points: p
             .spawns
@@ -229,6 +232,7 @@ pub fn to_map(dir: &Path, p: &Project) -> Result<MapData> {
             .collect(),
         mesh_library,
         texture_library,
+        material_library: p.map.material_library.clone(),
     })
 }
 

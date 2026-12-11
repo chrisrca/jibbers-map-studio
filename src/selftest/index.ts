@@ -100,6 +100,8 @@ import { newMapLookSelftest } from "./look/newMapLook";
 import { shadowsSelftest } from "./look/shadows";
 import { newMapSelftest } from "./terrain/newMap";
 import { nightSelftest } from "./look/night";
+import { builtinMapsSelftest } from "./game/builtinMaps";
+import { playBuiltinSelftest } from "./game/playBuiltin";
 import { objectLookSelftest } from "./look/objectLook";
 import { outlinerSelftest } from "./assets/outliner";
 import { paintAssetSelftest } from "./texture/paintAsset";
@@ -312,6 +314,8 @@ const ROUTES: Record<string, ( dir: string ) => Promise<unknown>> = {
   layerstack:   layerStackSelftest,
   gamecolours:  gameColoursSelftest,
   vram:         vramSelftest,
+  builtinmaps:  builtinMapsSelftest,
+  playbuiltin:  playBuiltinSelftest,
 };
 
 let started = false;

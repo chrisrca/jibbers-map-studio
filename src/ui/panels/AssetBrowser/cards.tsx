@@ -10,7 +10,7 @@ import { inAssets } from "../../../pieces/assetScene";
 import { isUserEntry, loadLibrary, placeEntry, userPath } from "../../../pieces/library";
 import { deleteUserAsset, deleteUserMaterial, materialName, saveMaterialToLibrary } from "../../../pieces/userAssets";
 import { BlIcon } from "../../blender/BlIcon";
-import { dropPreview, entryObject, entryPreview, liftPreview, mapMaterialPreview, usePreview, usePreviewsPending } from "../../previews";
+import { dropPreview, entryObject, entryPreview, gameFeaturePreview, liftPreview, mapMaterialPreview, usePreview, usePreviewsPending } from "../../previews";
 import { getEngine } from "../../Viewport";
 import { Icon } from "../../widgets/icons";
 import { dropMaterial, startDrag } from "./drag";
@@ -142,6 +142,31 @@ export function LiftCard( { id, on }: { id: string; on: boolean } ) {
         <OfficialMark />
       </div>
       <div className="name">{LIFT_NAMES[id] ?? id}</div>
+    </div>
+  );
+}
+
+/**
+ * A feature the game lists that the app has no model of, by its id ( "sunbed_v1": "Sunbed V1" ).
+**/
+export const gameFeatureName = ( id: string ) => id.replace( /[_-]+/g, " " ).trim().replace( /\w/g, ( c ) => c.toUpperCase() );
+
+export function GameFeatureCard( { id, on }: { id: string; on: boolean } ) {
+  const url = usePreview( () => gameFeaturePreview( id ), [id] );
+  return (
+    <div
+      className={`card ${on ? "on" : ""}`}
+      title={gameFeatureName( id )}
+      onPointerDown={( ev ) =>
+        startDrag( ev, {
+          picture: url,
+          onDrop:  ( x, y ) => void getEngine()?.placing.dropObject( id, x, y ),
+          onClick: () => useEditor.setState( { placeId: id, placeEntry: null, tool: "place" } ),
+        } )
+      }
+    >
+      <Thumb url={url} official />
+      <div className="name">{gameFeatureName( id )}</div>
     </div>
   );
 }
